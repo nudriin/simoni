@@ -6,7 +6,7 @@ import { BatteryIndicator } from '@/components/monitoring/BatteryIndicator';
 import { Device } from '@/types';
 
 export default function MonitoringPage() {
-  const { devices, setSelectedDeviceForModal } = useFarmStore();
+  const { devices, setSelectedDeviceForModal, setSelectedDeviceForEdit } = useFarmStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterKabupaten, setFilterKabupaten] = useState('all');
@@ -66,6 +66,7 @@ export default function MonitoringPage() {
             <option value="Palangka Raya">Kota Palangka Raya</option>
             <option value="Pulang Pisau">Kab. Pulang Pisau</option>
             <option value="Kotawaringin Timur">Kab. Kotawaringin Timur</option>
+            <option value="Kotawaringin Barat">Kab. Kotawaringin Barat</option>
             <option value="Barito Utara">Kab. Barito Utara</option>
             <option value="Katingan">Kab. Katingan</option>
             <option value="Sukamara">Kab. Sukamara</option>
@@ -143,20 +144,30 @@ export default function MonitoringPage() {
                   const isTempCrit = dev.temp > 35 && dev.status !== 'offline';
 
                   return (
-                    <tr key={dev.id} className="hover:bg-slate-50 transition">
+                    <tr key={dev.id} className="hover:bg-slate-50 transition group">
                       <td className="p-3 font-bold font-mono text-emerald-700">{dev.device_code}</td>
                       <td className="p-3 font-semibold text-slate-800">
-                        {dev.farm_name}
-                        <br />
+                        <div className="flex items-center gap-1.5">
+                          <span>{dev.farm_name}</span>
+                          <button
+                            onClick={() => setSelectedDeviceForEdit(dev)}
+                            title="Edit nama lahan & penanggung jawab"
+                            className="text-slate-300 hover:text-emerald-600 transition"
+                          >
+                            <i className="fa-solid fa-pen text-[10px]"></i>
+                          </button>
+                        </div>
                         <span className="text-[10px] font-normal text-slate-500">{dev.owner}</span>
                       </td>
                       <td className="p-3">
-                        {dev.kabupaten}
+                        <span className="font-semibold text-slate-800">{dev.kabupaten}</span>
                         <br />
                         <span className="text-[10px] text-slate-400">{dev.kecamatan}</span>
                       </td>
                       <td className="p-3 font-medium text-slate-700">
-                        <span className="px-2 py-0.5 bg-slate-100 rounded text-[10px]">{dev.crop}</span>
+                        <span className="px-2 py-0.5 bg-slate-100 rounded text-[10px] border border-slate-200">
+                          {dev.crop}
+                        </span>
                       </td>
                       <td
                         className={`p-3 font-bold font-mono text-[11px] ${
@@ -198,12 +209,24 @@ export default function MonitoringPage() {
                       </td>
                       <td className="p-3 text-center">{statusBadge}</td>
                       <td className="p-3 text-right">
-                        <button
-                          onClick={() => setSelectedDeviceForModal(dev)}
-                          className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-[10px] rounded-lg shadow-sm transition"
-                        >
-                          Detail
-                        </button>
+                        <div className="flex items-center justify-end space-x-1.5">
+                          <button
+                            onClick={() => setSelectedDeviceForEdit(dev)}
+                            title="Edit data lahan, penanggung jawab, wilayah, dan komoditas"
+                            className="px-2 py-1 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 font-semibold text-[10px] rounded-lg shadow-sm transition flex items-center gap-1"
+                          >
+                            <i className="fa-solid fa-pen-to-square text-[9px]"></i>
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            onClick={() => setSelectedDeviceForModal(dev)}
+                            title="Buka detail telemetri 4-gauge"
+                            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-[10px] rounded-lg shadow-sm transition flex items-center gap-1"
+                          >
+                            <i className="fa-solid fa-eye text-[9px]"></i>
+                            <span>Detail</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

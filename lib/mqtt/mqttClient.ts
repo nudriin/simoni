@@ -1,6 +1,7 @@
 import mqtt, { MqttClient } from 'mqtt';
 import { EventEmitter } from 'events';
 import { MQTT_BROKER_URL, MQTT_TOPICS, OtaCommandPayload } from './mqttTopics';
+import { parseTelemetryPayload, NormalizedTelemetry } from './telemetryParser';
 
 class MqttBridgeEmitter extends EventEmitter {}
 
@@ -11,11 +12,16 @@ declare global {
   var __mqttEmitter: MqttBridgeEmitter | undefined;
   // eslint-disable-next-line no-var
   var __mqttConnected: boolean | undefined;
+  // eslint-disable-next-line no-var
+  var __latestDeviceReadings: Map<string, NormalizedTelemetry> | undefined;
 }
 
 const mqttEmitter = globalThis.__mqttEmitter || new MqttBridgeEmitter();
+const latestReadings = globalThis.__latestDeviceReadings || new Map<string, NormalizedTelemetry>();
+
 if (process.env.NODE_ENV !== 'production') {
   globalThis.__mqttEmitter = mqttEmitter;
+  globalThis.__latestDeviceReadings = latestReadings;
 }
 
 export function getMqttEmitter(): MqttBridgeEmitter {
@@ -24,6 +30,10 @@ export function getMqttEmitter(): MqttBridgeEmitter {
 
 export function isMqttConnected(): boolean {
   return !!globalThis.__mqttConnected;
+}
+
+export function getLatestReadings(): NormalizedTelemetry[] {
+  return Array.from(latestReadings.values());
 }
 
 export function getMqttClient(): MqttClient {
@@ -44,14 +54,19 @@ export function getMqttClient(): MqttClient {
   client.on('connect', () => {
     globalThis.__mqttConnected = true;
     console.log('[MQTT] Connected successfully to EMQX Broker!');
-    mqttEmitter.emit('mqtt_status', { connected: true });
+    mqttEmitter.emit('mqtt_status', { connected: true, broker: MQTT_BROKER_URL });
 
-    // Subscribe to all essential topics
-    client.subscribe([MQTT_TOPICS.SENSOR, MQTT_TOPICS.DEVICE_INFO, MQTT_TOPICS.OTA_STATUS], (err) => {
+    const topicsToSub = [
+      MQTT_TOPICS.SENSOR,
+      MQTT_TOPICS.DEVICE_INFO,
+      MQTT_TOPICS.OTA_STATUS,
+    ];
+
+    client.subscribe(topicsToSub, (err) => {
       if (err) {
         console.error('[MQTT] Subscription error:', err);
       } else {
-        console.log('[MQTT] Subscribed to:', [MQTT_TOPICS.SENSOR, MQTT_TOPICS.DEVICE_INFO, MQTT_TOPICS.OTA_STATUS]);
+        console.log('[MQTT] Subscribed to topics:', topicsToSub);
       }
     });
   });
@@ -72,19 +87,39 @@ export function getMqttClient(): MqttClient {
   });
 
   client.on('message', (topic, message) => {
-    const raw = message.toString();
+    const rawStr = message.toString();
     try {
-      const data = JSON.parse(raw);
+      const rawJson = JSON.parse(rawStr);
 
-      if (topic === MQTT_TOPICS.SENSOR) {
-        mqttEmitter.emit('sensor_data', data);
-      } else if (topic === MQTT_TOPICS.DEVICE_INFO) {
-        mqttEmitter.emit('device_info', data);
-      } else if (topic === MQTT_TOPICS.OTA_STATUS) {
-        mqttEmitter.emit('ota_status', data);
+      if (topic === MQTT_TOPICS.OTA_STATUS || topic.includes('ota/status')) {
+        mqttEmitter.emit('ota_status', rawJson);
+        return;
+      }
+
+      if (topic === MQTT_TOPICS.DEVICE_INFO || topic.includes('device/info')) {
+        const normalized = parseTelemetryPayload(rawJson);
+        const existing = latestReadings.get(normalized.device_code) || {
+          device_code: normalized.device_code,
+          timestamp: new Date().toISOString(),
+        };
+        latestReadings.set(normalized.device_code, { ...existing, ...normalized });
+
+        mqttEmitter.emit('device_info', rawJson);
+        return;
+      }
+
+      if (topic === MQTT_TOPICS.SENSOR || topic.includes('sensor')) {
+        const normalized = parseTelemetryPayload(rawJson);
+        const existing = latestReadings.get(normalized.device_code) || {
+          device_code: normalized.device_code,
+          timestamp: new Date().toISOString(),
+        };
+        latestReadings.set(normalized.device_code, { ...existing, ...normalized });
+
+        mqttEmitter.emit('sensor_data', normalized);
       }
     } catch (e) {
-      console.warn(`[MQTT] Non-JSON payload on topic ${topic}:`, raw);
+      console.warn(`[MQTT] Non-JSON payload on topic ${topic}:`, rawStr);
     }
   });
 
@@ -104,7 +139,6 @@ export function publishOtaCommand(payload: OtaCommandPayload): Promise<{ success
           resolve({ success: false, message: err.message });
         } else {
           console.log(`[MQTT] Published OTA Command to ${MQTT_TOPICS.OTA_COMMAND}:`, payload);
-          // Also emit locally for immediate UI reactivity
           mqttEmitter.emit('ota_command_sent', payload);
           resolve({ success: true, message: 'Perintah OTA berhasil dipublikasikan ke MQTT' });
         }
@@ -117,5 +151,15 @@ export function publishOtaCommand(payload: OtaCommandPayload): Promise<{ success
 }
 
 export function broadcastLocalEvent(type: string, data: any) {
-  mqttEmitter.emit(type, data);
+  if (type === 'sensor_data') {
+    const normalized = parseTelemetryPayload(data);
+    const existing = latestReadings.get(normalized.device_code) || {
+      device_code: normalized.device_code,
+      timestamp: new Date().toISOString(),
+    };
+    latestReadings.set(normalized.device_code, { ...existing, ...normalized });
+    mqttEmitter.emit(type, normalized);
+  } else {
+    mqttEmitter.emit(type, data);
+  }
 }

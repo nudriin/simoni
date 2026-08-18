@@ -1,4 +1,4 @@
-import { getMqttClient, getMqttEmitter, isMqttConnected } from '@/lib/mqtt/mqttClient';
+import { getMqttClient, getMqttEmitter, isMqttConnected, getLatestReadings } from '@/lib/mqtt/mqttClient';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -32,6 +32,14 @@ export async function GET() {
         mqttConnected: isMqttConnected(),
         timestamp: new Date().toISOString(),
       });
+
+      // Send any cached real device readings right away!
+      const cached = getLatestReadings();
+      if (cached.length > 0) {
+        cached.forEach((item) => {
+          sendEvent('sensor_data', item);
+        });
+      }
 
       // Event listeners
       const onSensorData = (data: any) => sendEvent('sensor_data', data);

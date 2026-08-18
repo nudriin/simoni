@@ -48,10 +48,10 @@ export const BannerInfoBar: React.FC = () => {
           device_code: data.device_code || 'DV-001',
           soil_moisture: data.soil_moisture,
           raw_value: data.raw_value,
-          temperature: data.temperature || 29.1,
-          battery_level: data.battery_level || data.battery || 85,
-          battery_voltage: data.battery_voltage || 7.95,
-          distance_cm: data.distance_cm || 14,
+          temperature: data.temperature,
+          battery_level: data.battery_level ?? data.battery,
+          battery_voltage: data.battery_voltage,
+          distance_cm: data.distance_cm,
         });
 
         if (isInitial) {

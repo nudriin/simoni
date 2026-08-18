@@ -52,7 +52,7 @@ export function useMqttStream() {
       es.onopen = () => {
         console.log('[SSE] Connected to real-time bridge');
         setMqttConnected(true);
-        addConsoleLog('INFO', 'Terhubung ke server Server-Sent Events (SSE) & MQTT Bridge.');
+        addConsoleLog('INFO', 'Terhubung ke server Node.js & MQTT Bridge.');
       };
 
       es.addEventListener('init', (e) => {
@@ -67,35 +67,34 @@ export function useMqttStream() {
           const data = JSON.parse(e.data);
           setMqttConnected(data.connected);
           if (data.connected) {
-            addConsoleLog('MQTT', 'Koneksi ke MQTT Broker (broker.emqx.io) Aktif.');
+            addConsoleLog('MQTT', 'Terhubung ke broker MQTT (broker.emqx.io:1883).');
           } else {
-            addConsoleLog('WARN', 'Koneksi ke MQTT Broker terputus.');
+            addConsoleLog('WARN', 'Koneksi ke broker MQTT terputus.');
           }
         } catch {}
       });
 
+      // Real-time sensor data updates store ONLY (do NOT log sensor data in OTA console!)
       es.addEventListener('sensor_data', (e) => {
         try {
           const data = JSON.parse(e.data);
           updateSensorData(data);
-          addConsoleLog(
-            'STATUS',
-            `Data Sensor Masuk (${data.device_code || 'DV-001'}): Kelembaban ${data.soil_moisture}%, Suhu ${data.temperature ?? '-'}°C, Baterai ${data.battery_level ?? data.battery_pct ?? '-'}%`
-          );
-        } catch {}
+        } catch (err) {
+          console.warn('[SSE] Error parsing sensor_data:', err);
+        }
       });
 
+      // Device info updates store
       es.addEventListener('device_info', (e) => {
         try {
           const data = JSON.parse(e.data);
           updateDeviceInfo(data);
-          addConsoleLog(
-            'INFO',
-            `Identitas Device: ${data.device_code || 'DV-001'} | Firmware v${data.firmware_version || '1.0.1'} | IP: ${data.ip || '-'}`
-          );
-        } catch {}
+        } catch (err) {
+          console.warn('[SSE] Error parsing device_info:', err);
+        }
       });
 
+      // OTA status logs in OTA console & updates progress tracker
       es.addEventListener('ota_status', (e) => {
         try {
           const data = JSON.parse(e.data);
@@ -103,7 +102,7 @@ export function useMqttStream() {
           const status = (data.status || 'STATUS').toUpperCase();
           addConsoleLog(
             status === 'SUCCESS' ? 'SUCCESS' : status === 'FAILED' ? 'ERROR' : 'STATUS',
-            `[OTA Status] ${data.message || status} (${data.progress || 0}%)`
+            `[${status}] ${data.message || 'Proses OTA berlangsung'} (${data.progress || 0}%)`
           );
         } catch {}
       });
@@ -112,7 +111,7 @@ export function useMqttStream() {
         try {
           const data = JSON.parse(e.data);
           updateOtaStatus({ status: 'COMMAND_SENT', progress: 15, message: 'Perintah OTA terkirim ke MQTT' });
-          addConsoleLog('MQTT', `Perintah OTA dikirim ke topik nudriin/ota/command untuk target v${data.version}`);
+          addConsoleLog('MQTT', `Mengirim sinyal perintah OTA (Topic: nudriin/ota/command) untuk target v${data.version}...`);
         } catch {}
       });
 
@@ -120,19 +119,18 @@ export function useMqttStream() {
         try {
           const data = JSON.parse(e.data);
           addNewAlert(data);
-          addConsoleLog('WARN', `🚨 ALARM BARU: ${data.type} pada ${data.device_code} (${data.farm_name})`);
         } catch {}
       });
 
       es.onerror = () => {
-        console.warn('[SSE] Connection error. Reconnecting in 5s...');
+        console.warn('[SSE] Connection error. Reconnecting in 3s...');
         setMqttConnected(false);
         es.close();
 
         if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = setTimeout(() => {
           connectSSE();
-        }, 5000);
+        }, 3000);
       };
     }
 
