@@ -1,0 +1,2616 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full bg-slate-50">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SiMONI-TANI KALTENG | System Monitoring IoT Pertanian Dinas</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        kalteng: {
+                            green: '#0e7490',
+                            gold: '#d97706',
+                            red: '#dc2626',
+                            dark: '#0f172a',
+                            light: '#f8fafc',
+                            emerald: '#059669',
+                            teal: '#0d9488'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        #leafletMap {
+            min-height: 420px;
+            z-index: 1;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        .badge-pulse {
+            box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+            animation: pulse-red 2s infinite;
+        }
+
+        @keyframes pulse-red {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7);
+            }
+
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 8px rgba(220, 38, 38, 0);
+            }
+
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+            }
+        }
+    </style>
+</head>
+
+<body class="h-full flex flex-col text-slate-800 bg-slate-100 overflow-x-hidden">
+
+    <!-- TOP HEADER -->
+    <header class="bg-slate-900 text-white sticky top-0 z-50 shadow-md border-b border-slate-800">
+        <div class="px-4 sm:px-6 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <button id="toggleMobileSidebar"
+                    class="lg:hidden text-slate-300 hover:text-white p-2 rounded-lg bg-slate-800 focus:outline-none">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+                <div class="flex items-center space-x-2">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-emerald-900/50">
+                        <i class="fa-solid fa-seedling"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-extrabold text-base sm:text-lg tracking-tight leading-none text-white">
+                            SiMONI-TANI <span class="text-amber-400">KALTENG</span></h1>
+                        <p class="text-[10px] sm:text-xs text-slate-400 font-medium">Monitoring IoT Pertanian Dinas TPHP
+                            Prov. Kalteng</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <!-- Live Clock -->
+                <div class="hidden sm:flex flex-col text-right">
+                    <span id="liveClock" class="text-xs font-mono font-bold text-amber-300">00:00:00 WIB</span>
+                    <span class="text-[10px] text-slate-400">Palangka Raya, Kalteng</span>
+                </div>
+
+                <!-- Active Role Selector -->
+                <div class="relative bg-slate-800/80 border border-slate-700 rounded-lg p-1 flex items-center">
+                    <i class="fa-solid fa-user-gear text-xs text-amber-400 ml-2 mr-1"></i>
+                    <select id="roleSelector" onchange="switchRole(this.value)"
+                        class="bg-transparent text-xs text-white font-medium pr-3 pl-1 py-1 focus:outline-none cursor-pointer">
+                        <option value="admin_dinas" class="bg-slate-800 text-white" selected>Role: Admin Dinas</option>
+                        <option value="super_admin" class="bg-slate-800 text-white">Role: Super Admin</option>
+                        <option value="petugas" class="bg-slate-800 text-white">Role: Petugas Lapangan</option>
+                        <option value="pimpinan" class="bg-slate-800 text-white">Role: Pimpinan / Kepala Dinas</option>
+                    </select>
+                </div>
+
+                <!-- Notifications Dropdown trigger -->
+                <button onclick="switchTab('alerts')"
+                    class="relative p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition">
+                    <i class="fa-solid fa-bell"></i>
+                    <span id="headerAlertBadge"
+                        class="absolute -top-1 -right-1 w-5 h-5 bg-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center badge-pulse">3</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <div class="flex-1 flex overflow-hidden">
+
+        <!-- SIDEBAR NAVIGATION -->
+        <aside id="mainSidebar"
+            class="w-64 bg-slate-900 text-slate-300 flex-shrink-0 flex flex-col justify-between hidden lg:flex border-r border-slate-800 transition-all duration-300 z-40">
+            <div class="p-4 space-y-6 custom-scrollbar overflow-y-auto flex-1">
+
+                <!-- Navigation Links -->
+                <div>
+                    <div class="px-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Navigasi Utama
+                    </div>
+                    <nav class="space-y-1">
+                        <button onclick="switchTab('dashboard')" id="nav-dashboard"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-white bg-emerald-600/90 hover:bg-emerald-600 shadow-md">
+                            <i class="fa-solid fa-chart-line text-sm w-5 text-center"></i>
+                            <span>Dashboard Utama</span>
+                        </button>
+                        <button onclick="switchTab('map')" id="nav-map"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <i class="fa-solid fa-map-location-dot text-sm w-5 text-center"></i>
+                            <span>Peta Geospasial Lahan</span>
+                        </button>
+                        <button onclick="switchTab('monitoring')" id="nav-monitoring"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <i class="fa-solid fa-microchip text-sm w-5 text-center"></i>
+                            <span>Monitoring Real-Time</span>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Operational & Actions -->
+                <div>
+                    <div class="px-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Operasional &
+                        Alert</div>
+                    <nav class="space-y-1">
+                        <button onclick="switchTab('alerts')" id="nav-alerts"
+                            class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <div class="flex items-center space-x-3">
+                                <i class="fa-solid fa-triangle-exclamation text-sm w-5 text-center text-amber-400"></i>
+                                <span>Alert Center</span>
+                            </div>
+                            <span id="sidebarAlertCount"
+                                class="bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded-full text-[10px] font-bold">3
+                                New</span>
+                        </button>
+                        <button onclick="switchTab('field')" id="nav-field"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <i class="fa-solid fa-clipboard-check text-sm w-5 text-center text-emerald-400"></i>
+                            <span>Tindak Lanjut Lapangan</span>
+                        </button>
+                        <button onclick="switchTab('executive')" id="nav-executive"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <i class="fa-solid fa-chart-pie text-sm w-5 text-center text-sky-400"></i>
+                            <span>Dashboard Eksekutif</span>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Tools & API -->
+                <div>
+                    <div class="px-3 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Integrasi &
+                        Pengaturan</div>
+                    <nav class="space-y-1">
+                        <button onclick="switchTab('programs')" id="nav-programs"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <i class="fa-solid fa-hand-holding-hand text-sm w-5 text-center"></i>
+                            <span>Program Bantuan</span>
+                        </button>
+                        <button onclick="switchTab('ingest')" id="nav-ingest"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <i class="fa-solid fa-terminal text-sm w-5 text-center text-indigo-400"></i>
+                            <span>Simulator Ingest API IoT</span>
+                        </button>
+                        <button onclick="switchTab('reports')" id="nav-reports"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <i class="fa-solid fa-file-pdf text-sm w-5 text-center"></i>
+                            <span>Laporan Operasional</span>
+                        </button>
+                        <button onclick="switchTab('ota')" id="nav-ota"
+                            class="nav-btn w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-xs text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                            <i class="fa-solid fa-cloud-arrow-up text-sm w-5 text-center text-cyan-400"></i>
+                            <span>Manajemen OTA Firmware</span>
+                        </button>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 bg-slate-950 border-t border-slate-800">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div
+                            class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-300 font-bold border border-slate-700">
+                            <i class="fa-solid fa-user-shield text-xs"></i>
+                        </div>
+                        <div>
+                            <div id="activeUserLabel" class="text-xs font-bold text-white truncate w-28">Operator Dinas
+                            </div>
+                            <div id="activeRoleBadge" class="text-[10px] text-emerald-400">Admin Dinas TPHP</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CONTENT WRAPPER -->
+        <main class="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100 custom-scrollbar">
+
+            <!-- Banner Info Bar -->
+            <div
+                class="mb-5 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 rounded-2xl p-4 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-700/50">
+                <div class="flex items-center space-x-3">
+                    <div class="p-3 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30">
+                        <i class="fa-solid fa-tower-cell text-2xl"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold">Sistem Monitoring Terpadu Lahan Pertanian Prov.
+                            Kalteng</h2>
+                        <p class="text-xs text-slate-300">Terhubung dengan <span class="font-bold text-emerald-400">28
+                                Perangkat Sensor IoT</span> di 14 Kabupaten/Kota Kalteng.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <!-- Live ESP8266 Connection Panel -->
+                    <div
+                        class="flex items-center bg-slate-900/90 border border-slate-700 rounded-xl p-1.5 space-x-2 shadow-inner">
+                        <i class="fa-solid fa-microchip text-emerald-400 text-sm ml-1"></i>
+                        <input type="text" id="espIpInput" value="http://192.168.1.32" placeholder="http://192.168.1.32"
+                            class="bg-slate-800 text-emerald-300 text-xs px-2.5 py-1 rounded-lg font-mono border border-slate-700 focus:outline-none w-44">
+                        <button id="btnConnectEsp" onclick="toggleEspConnection()"
+                            class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition text-xs flex items-center gap-1 shadow-md">
+                            <i class="fa-solid fa-plug text-[10px]"></i> <span id="espBtnLabel">Konek ESP8266</span>
+                        </button>
+                        <button onclick="diagnoseEspConnection()"
+                            class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg transition text-xs flex items-center gap-1 shadow-md">
+                            <i class="fa-solid fa-stethoscope text-[10px]"></i> <span>Diagnosa</span>
+                        </button>
+                    </div>
+                    <span id="espStatusBadge"
+                        class="px-3 py-1 bg-slate-800 rounded-lg text-slate-400 border border-slate-700 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-slate-500"></span> ESP8266: <strong>Standby</strong>
+                    </span>
+                    <button onclick="switchTab('ingest')"
+                        class="px-3 py-1 bg-amber-500 hover:bg-amber-600 font-bold text-slate-900 rounded-lg transition">
+                        <i class="fa-solid fa-vial mr-1"></i> Test Ingest IoT
+                    </button>
+                </div>
+            </div>
+
+            <!-- ================= VIEW 1: DASHBOARD UTAMA ================= -->
+            <section id="view-dashboard" class="space-y-6">
+                <!-- KPI Summary Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                    <!-- Card 1 -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">Perangkat Online</span>
+                            <span
+                                class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs"><i
+                                    class="fa-solid fa-circle-check"></i></span>
+                        </div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-slate-900" id="kpi-active-devices">25 / 28
+                        </div>
+                        <div class="text-[11px] text-emerald-600 mt-1 font-medium"><i
+                                class="fa-solid fa-arrow-up text-[9px]"></i> 89.2% Tingkat Keaktifan</div>
+                    </div>
+                    <!-- Card 2 -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">Perangkat Offline</span>
+                            <span
+                                class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs"><i
+                                    class="fa-solid fa-wifi-slash"></i></span>
+                        </div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-slate-900" id="kpi-offline-devices">3</div>
+                        <div class="text-[11px] text-amber-600 mt-1 font-medium"><i
+                                class="fa-solid fa-triangle-exclamation text-[9px]"></i> Perlu Cek Baterai/Sinyal</div>
+                    </div>
+                    <!-- Card 3 -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">Alarm Aktif (Critical)</span>
+                            <span
+                                class="w-8 h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center font-bold text-xs"><i
+                                    class="fa-solid fa-bell"></i></span>
+                        </div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-red-600" id="kpi-active-alerts">3</div>
+                        <div class="text-[11px] text-red-600 mt-1 font-medium"><i
+                                class="fa-solid fa-circle-exclamation text-[9px]"></i> Membutuhkan Tindakan</div>
+                    </div>
+                    <!-- Card 4 -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">Lahan Termonitor</span>
+                            <span
+                                class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold text-xs"><i
+                                    class="fa-solid fa-wheat-awn"></i></span>
+                        </div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-slate-900">1.450 Ha</div>
+                        <div class="text-[11px] text-slate-500 mt-1 font-medium">Tersebar di 14 Kab/Kota</div>
+                    </div>
+                    <!-- Card 5 -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500">Jarak Air (Ultrasonik)</span>
+                            <span
+                                class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs"><i
+                                    class="fa-solid fa-water"></i></span>
+                        </div>
+                        <div class="text-xl sm:text-2xl font-extrabold text-blue-600" id="kpi-ultrasonic-distance">- cm
+                        </div>
+                        <div class="text-[11px] text-blue-600 mt-1 font-medium"><i
+                                class="fa-solid fa-ruler text-[9px]"></i> Live Telemetry API</div>
+                    </div>
+                </div>
+
+                <!-- Charts Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Soil & Temp Trend Chart -->
+                    <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div
+                            class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm sm:text-base">Tren Kelembaban, Suhu, & Jarak
+                                    Ultrasonik</h3>
+                                <p class="text-xs text-slate-500">Pembacaan 24 Jam Terakhir dari Seluruh Stasiun Lahan
+                                    Kalteng</p>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <select id="chartCommodityFilter" onchange="updateDashboardChart()"
+                                    class="text-xs bg-slate-50 border border-slate-300 rounded-lg p-1.5 focus:outline-none">
+                                    <option value="all">Semua Komoditas</option>
+                                    <option value="padi">Padi Food Estate</option>
+                                    <option value="horti">Hortikultura (Cabai/Bawang)</option>
+                                    <option value="sawit">Kelapa Sawit Rakyat</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="pt-4 h-64 sm:h-80">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Regional Summary / Health Index -->
+                    <div
+                        class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-sm sm:text-base mb-1">Status Kondisi Lahan Per
+                                Wilayah</h3>
+                            <p class="text-xs text-slate-500 mb-4">Ringkasan status sensor terkini per Kabupaten</p>
+
+                            <div class="space-y-3 custom-scrollbar max-h-64 overflow-y-auto pr-1"
+                                id="regionalHealthList">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                        <button onclick="switchTab('map')"
+                            class="w-full mt-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-map"></i>
+                            <span>Buka Peta Geospasial Lengkap</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Recent Alerts & Active Devices Quick Table -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
+                            <h3 class="font-bold text-slate-800 text-sm">Peringatan Alarm IoT Terbaru</h3>
+                        </div>
+                        <button onclick="switchTab('alerts')"
+                            class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">Lihat Semua Alarm <i
+                                class="fa-solid fa-arrow-right ml-1"></i></button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-slate-600">
+                            <thead class="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] tracking-wider">
+                                <tr>
+                                    <th class="p-3">Perangkat / Lahan</th>
+                                    <th class="p-3">Wilayah</th>
+                                    <th class="p-3">Jenis Peringatan</th>
+                                    <th class="p-3">Nilai Sensor</th>
+                                    <th class="p-3">Status Alarm</th>
+                                    <th class="p-3">Waktu Kejadian</th>
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashboardAlertsTbody" class="divide-y divide-slate-100">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 2: PETA GEOSPASIAL LAHAN ================= -->
+            <section id="view-map" class="space-y-4 hidden">
+                <!-- Map Filter Controls Bar -->
+                <div
+                    class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                        <span class="text-xs font-bold text-slate-700 mr-2"><i
+                                class="fa-solid fa-filter text-emerald-600 mr-1"></i> Filter Peta:</span>
+
+                        <select id="mapFilterKabupaten" onchange="renderMapMarkers()"
+                            class="text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:outline-none">
+                            <option value="all">Semua Kabupaten / Kota Kalteng</option>
+                            <option value="Palangka Raya">Kota Palangka Raya</option>
+                            <option value="Kapuas">Kab. Kapuas</option>
+                            <option value="Pulang Pisau">Kab. Pulang Pisau</option>
+                            <option value="Kotawaringin Timur">Kab. Kotawaringin Timur</option>
+                            <option value="Kotawaringin Barat">Kab. Kotawaringin Barat</option>
+                            <option value="Barito Utara">Kab. Barito Utara</option>
+                        </select>
+
+                        <select id="mapFilterStatus" onchange="renderMapMarkers()"
+                            class="text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:outline-none">
+                            <option value="all">Semua Status Perangkat</option>
+                            <option value="normal">Kondisi Normal (Hijau)</option>
+                            <option value="warning">Peringatan (Kuning)</option>
+                            <option value="critical">Kritis (Merah)</option>
+                            <option value="offline">Perangkat Offline (Abu-abu)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center space-x-2 text-xs font-medium text-slate-600">
+                        <span class="inline-flex items-center"><span
+                                class="w-3 h-3 rounded-full bg-emerald-500 mr-1"></span> Normal</span>
+                        <span class="inline-flex items-center"><span
+                                class="w-3 h-3 rounded-full bg-amber-500 mr-1"></span> Warning</span>
+                        <span class="inline-flex items-center"><span
+                                class="w-3 h-3 rounded-full bg-red-500 mr-1"></span> Critical</span>
+                        <span class="inline-flex items-center"><span
+                                class="w-3 h-3 rounded-full bg-slate-400 mr-1"></span> Offline</span>
+                    </div>
+                </div>
+
+                <!-- Leaflet Map Container -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-2 overflow-hidden relative">
+                    <div id="leafletMap" class="w-full rounded-xl"></div>
+
+                    <!-- Map Legend Floating Card -->
+                    <div
+                        class="absolute bottom-6 left-6 z-[1000] bg-white/90 backdrop-blur-md p-3 rounded-xl border border-slate-200 shadow-lg text-xs hidden sm:block">
+                        <div class="font-bold text-slate-800 mb-1">Sebaran IoT Pertanian Kalteng</div>
+                        <div class="text-[11px] text-slate-500">Klik marker untuk melihat nilai kelembaban tanah & suhu
+                            real-time</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 3: MONITORING REAL-TIME ================= -->
+            <section id="view-monitoring" class="space-y-4 hidden">
+                <div
+                    class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-microchip text-emerald-600 text-lg"></i>
+                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">Daftar Seluruh Perangkat Monitoring
+                            IoT</h3>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <input type="text" id="monitoringSearchInput" onkeyup="filterMonitoringTable()"
+                            placeholder="Cari Kode / Nama Lahan..."
+                            class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 w-48 sm:w-64 focus:outline-none">
+                        <button onclick="filterMonitoringTable()"
+                            class="p-2 bg-slate-800 text-white rounded-lg hover:bg-slate-700"><i
+                                class="fa-solid fa-magnifying-glass text-xs"></i></button>
+                    </div>
+                </div>
+
+                <!-- Device Grid / Table -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-slate-600" id="monitoringTable">
+                            <thead class="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] tracking-wider">
+                                <tr>
+                                    <th class="p-3">Kode Device</th>
+                                    <th class="p-3">Nama Lahan & Penanggung Jawab</th>
+                                    <th class="p-3">Kabupaten / Desa</th>
+                                    <th class="p-3">Komoditas</th>
+                                    <th class="p-3 text-center">Kelembaban (%)</th>
+                                    <th class="p-3 text-center">Suhu (°C)</th>
+                                    <th class="p-3 text-center">Nutrisi (EC mS/cm)</th>
+                                    <th class="p-3 text-center">Baterai & Sinyal</th>
+                                    <th class="p-3 text-center">Status</th>
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monitoringTbody" class="divide-y divide-slate-100">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 4: ALERT CENTER & WHATSAPP ================= -->
+            <section id="view-alerts" class="space-y-4 hidden">
+                <div
+                    class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm sm:text-base flex items-center gap-2">
+                            <i class="fa-solid fa-triangle-exclamation text-red-500"></i> Alert Center & Gateway
+                            Notifikasi WhatsApp
+                        </h3>
+                        <p class="text-xs text-slate-500">Pusat penanganan alarm ambang batas sensor & integrasi
+                            wazap.id</p>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xs text-slate-500 font-medium">Filter Status:</span>
+                        <select id="alertStatusFilter" onchange="renderAlertCenter()"
+                            class="text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 focus:outline-none">
+                            <option value="all">Semua Status (New, Ack, Resolved)</option>
+                            <option value="new" selected>Status Baru (New)</option>
+                            <option value="acknowledged">Diproses (Acknowledged)</option>
+                            <option value="resolved">Selesai (Resolved)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Alert Cards List -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="alertCenterContainer">
+                    <!-- Populated dynamically -->
+                </div>
+            </section>
+
+            <!-- ================= VIEW 5: WORKFLOW PETUGAS LAPANGAN ================= -->
+            <section id="view-field" class="space-y-4 hidden">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div
+                        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div>
+                            <span
+                                class="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-bold text-[10px] rounded-full uppercase tracking-wider">Modul
+                                Petugas Lapangan</span>
+                            <h3 class="font-bold text-slate-800 text-base mt-1">Checklist & Tindak Lanjut Kunjungan
+                                Lahan</h3>
+                            <p class="text-xs text-slate-500">Form input verifikasi fisik kondisi sensor, irigasi, dan
+                                pemupukan di lapangan</p>
+                        </div>
+                    </div>
+
+                    <!-- Workflow Form -->
+                    <form id="fieldWorkflowForm" onsubmit="handleFieldWorkflowSubmit(event)" class="mt-5 space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Alarm / Perangkat
+                                    Tugas:</label>
+                                <select id="fieldSelectAlert"
+                                    class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none">
+                                    <!-- Populated dynamically -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Nama Petugas Penanggung
+                                    Jawab:</label>
+                                <input type="text" id="fieldNameOfficer" value="Budi Santoso, S.TP (PPL Kab. Kapuas)"
+                                    class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none"
+                                    required>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-2">Checklist Kunjungan
+                                Lapangan:</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <label
+                                    class="flex items-center p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs">
+                                    <input type="checkbox" id="chkIrigasi" checked
+                                        class="w-4 h-4 text-emerald-600 rounded mr-2">
+                                    <span>Pemeriksaan Pompa Irigasi</span>
+                                </label>
+                                <label
+                                    class="flex items-center p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs">
+                                    <input type="checkbox" id="chkSensorClean" checked
+                                        class="w-4 h-4 text-emerald-600 rounded mr-2">
+                                    <span>Pembersihan Probe Sensor</span>
+                                </label>
+                                <label
+                                    class="flex items-center p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs">
+                                    <input type="checkbox" id="chkPupuk" class="w-4 h-4 text-emerald-600 rounded mr-2">
+                                    <span>Penambahan Nutrisi/Pupuk</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Tindak Lanjut
+                                Lapangan:</label>
+                            <textarea id="fieldActionNote" rows="3"
+                                placeholder="Tuliskan tindakan korektif yang dilakukan di lahan..."
+                                class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none"
+                                required></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Foto Bukti Lapangan (Simulasi
+                                    Upload):</label>
+                                <input type="file" id="fieldPhotoInput" accept="image/*"
+                                    class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Ubah Status Alarm
+                                    Menjadi:</label>
+                                <select id="fieldTargetStatus"
+                                    class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 font-bold text-emerald-600 focus:outline-none">
+                                    <option value="resolved">RESOLVED (Masalah Selesai Ditangani)</option>
+                                    <option value="acknowledged">ACKNOWLEDGED (Sedang Dalam Pemantauan)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit"
+                            class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Simpan Tindak Lanjut & Perbarui Status</span>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 6: DASHBOARD EKSEKUTIF ================= -->
+            <section id="view-executive" class="space-y-6 hidden">
+                <div class="bg-gradient-to-r from-amber-600 to-amber-700 p-5 rounded-2xl text-white shadow-md">
+                    <h3 class="font-bold text-lg">Dashboard Eksekutif & Program Bantuan Dinas</h3>
+                    <p class="text-xs text-amber-100">Ringkasan tingkat tinggi untuk Kepala Dinas & Pimpinan Daerah</p>
+                </div>
+
+                <!-- Exec Analytics Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="text-xs font-semibold text-slate-500 mb-1">Skor Kesehatan Lahan Kalteng</div>
+                        <div class="text-3xl font-extrabold text-emerald-600">87.4 <span
+                                class="text-xs text-slate-400 font-normal">/ 100</span></div>
+                        <p class="text-[11px] text-slate-500 mt-2">Dihitung berdasarkan kestabilan kadar air & suhu
+                            optimum komoditas</p>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="text-xs font-semibold text-slate-500 mb-1">Rata-Rata Respons Penanganan (SLA)</div>
+                        <div class="text-3xl font-extrabold text-sky-600">42 Menit</div>
+                        <p class="text-[11px] text-slate-500 mt-2">Waktu rata-rata dari alarm dipicu hingga tindak
+                            lanjut petugas</p>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="text-xs font-semibold text-slate-500 mb-1">Total Alsintan / Perangkat Bantuan</div>
+                        <div class="text-3xl font-extrabold text-amber-600">28 Unit</div>
+                        <p class="text-[11px] text-slate-500 mt-2">Tersebar di 3 Program Bantuan APBD/APBN 2026</p>
+                    </div>
+                </div>
+
+                <!-- Executive Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <h4 class="font-bold text-slate-800 text-sm mb-4">Sebaran Alarm Per Kabupaten (Bulan Ini)</h4>
+                        <div class="h-64">
+                            <canvas id="execAlertChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <h4 class="font-bold text-slate-800 text-sm mb-4">Evaluasi Efektivitas Program Bantuan IoT</h4>
+                        <div class="h-64">
+                            <canvas id="execProgramChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 7: PROGRAM BANTUAN ================= -->
+            <section id="view-programs" class="space-y-4 hidden">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-base mb-1">Rekap Program Bantuan IoT Pertanian</h3>
+                    <p class="text-xs text-slate-500 mb-4">Daftar alokasi perangkat sensor dan bantuan sarpras per
+                        kelompok tani</p>
+
+                    <div class="space-y-3" id="programListContainer">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 8: SIMULATOR INGEST API IoT ================= -->
+            <section id="view-ingest" class="space-y-4 hidden">
+                <div class="bg-slate-900 text-white p-5 rounded-2xl shadow-lg border border-slate-800">
+                    <div class="flex items-center space-x-3 mb-2">
+                        <div
+                            class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-mono font-bold text-sm">
+                            API
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-base text-white">Simulator & Live Telemetry Sensor IoT ESP8266
+                            </h3>
+                            <p class="text-xs text-slate-400">Terhubung langsung ke ESP8266 (<code
+                                    class="bg-slate-800 px-1.5 py-0.5 rounded text-emerald-400">GET /api/moisture</code>)
+                                atau Endpoint REST API (<code
+                                    class="bg-slate-800 px-1.5 py-0.5 rounded text-amber-400">POST /api/v1/ingest</code>)
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-4">
+                        <!-- Interactive Input Controls -->
+                        <div class="space-y-3 bg-slate-800/60 p-4 rounded-xl border border-slate-700">
+                            <div class="font-bold text-xs text-indigo-300 uppercase tracking-wider">Form Pengiriman Data
+                                Dummy Perangkat</div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-300 mb-1">Pilih Perangkat IoT
+                                    Target:</label>
+                                <select id="simDeviceSelect" onchange="loadDeviceSimData()"
+                                    class="w-full text-xs bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none">
+                                    <!-- Populated dynamically -->
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-300 mb-1">Kelembaban Tanah
+                                        (%):</label>
+                                    <input type="number" step="0.1" id="simMoisture" value="28.5"
+                                        class="w-full text-xs bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none">
+                                    <span class="text-[10px] text-amber-400">Batas Min: 35.0%</span>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-300 mb-1">Suhu (°C):</label>
+                                    <input type="number" step="0.1" id="simTemp" value="38.2"
+                                        class="w-full text-xs bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none">
+                                    <span class="text-[10px] text-red-400">Batas Max: 35.0°C</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-300 mb-1">Nutrisi EC
+                                        (mS/cm):</label>
+                                    <input type="number" step="0.1" id="simNutrient" value="1.8"
+                                        class="w-full text-xs bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-300 mb-1">Baterai (%):</label>
+                                    <input type="number" id="simBattery" value="85"
+                                        class="w-full text-xs bg-slate-900 border border-slate-700 rounded-lg p-2 text-white focus:outline-none">
+                                </div>
+                            </div>
+
+                            <button onclick="sendSimulatedIngest()"
+                                class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 font-bold text-xs text-white rounded-lg shadow-md transition flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-paper-plane"></i>
+                                <span>Kirim Payload API (Simulasi Ingest)</span>
+                            </button>
+                        </div>
+
+                        <!-- JSON Preview Terminal -->
+                        <div
+                            class="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs text-slate-300 flex flex-col justify-between">
+                            <div>
+                                <div
+                                    class="text-[11px] font-bold text-emerald-400 mb-2 flex items-center justify-between">
+                                    <span>JSON Request Payload:</span>
+                                    <span class="text-[10px] text-slate-500">Header: X-Device-Token</span>
+                                </div>
+                                <pre id="jsonPayloadPreview"
+                                    class="text-amber-300 overflow-x-auto bg-slate-900/80 p-3 rounded-lg border border-slate-800 text-[11px] max-h-40">{ ... }</pre>
+                            </div>
+
+                            <div class="mt-4 pt-3 border-t border-slate-800">
+                                <div class="text-[11px] font-bold text-sky-400 mb-1">Server Response CodeIgniter 4:
+                                </div>
+                                <div id="jsonResponsePreview" class="text-emerald-400 font-mono text-[11px]">Belum ada
+                                    request dikirim...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 9: LAPORAN OPERASIONAL ================= -->
+            <section id="view-reports" class="space-y-4 hidden">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 text-base mb-1">Ekspor Laporan & Cetak Rekapitulasi</h3>
+                    <p class="text-xs text-slate-500 mb-5">Pilih jenis laporan untuk diunduh dalam format PDF atau Excel
+                        (.xlsx)</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Report 1 -->
+                        <div
+                            class="p-4 border border-slate-200 rounded-xl hover:border-emerald-500 transition bg-slate-50 flex flex-col justify-between">
+                            <div>
+                                <i class="fa-solid fa-file-csv text-emerald-600 text-2xl mb-2"></i>
+                                <h4 class="font-bold text-xs text-slate-800">Laporan Pembacaan Histori Sensor</h4>
+                                <p class="text-[11px] text-slate-500 mt-1">Data mentah kelembaban, suhu, dan nutrisi per
+                                    jam</p>
+                            </div>
+                            <button onclick="downloadReport('Histori Sensor')"
+                                class="mt-4 w-full py-2 bg-emerald-600 text-white font-bold text-xs rounded-lg hover:bg-emerald-700">Unduh
+                                Excel</button>
+                        </div>
+
+                        <!-- Report 2 -->
+                        <div
+                            class="p-4 border border-slate-200 rounded-xl hover:border-red-500 transition bg-slate-50 flex flex-col justify-between">
+                            <div>
+                                <i class="fa-solid fa-file-pdf text-red-600 text-2xl mb-2"></i>
+                                <h4 class="font-bold text-xs text-slate-800">Laporan Rekap Alarm & SLA Offisial</h4>
+                                <p class="text-[11px] text-slate-500 mt-1">Daftar alarm kritis dan waktu penanganan oleh
+                                    petugas</p>
+                            </div>
+                            <button onclick="downloadReport('Rekap Alarm')"
+                                class="mt-4 w-full py-2 bg-red-600 text-white font-bold text-xs rounded-lg hover:bg-red-700">Unduh
+                                PDF</button>
+                        </div>
+
+                        <!-- Report 3 -->
+                        <div
+                            class="p-4 border border-slate-200 rounded-xl hover:border-sky-500 transition bg-slate-50 flex flex-col justify-between">
+                            <div>
+                                <i class="fa-solid fa-file-excel text-sky-600 text-2xl mb-2"></i>
+                                <h4 class="font-bold text-xs text-slate-800">Laporan Status Alokasi Alsintan / Program
+                                </h4>
+                                <p class="text-[11px] text-slate-500 mt-1">Status keaktifan perangkat bantuan per
+                                    wilayah Kalteng</p>
+                            </div>
+                            <button onclick="downloadReport('Program Bantuan')"
+                                class="mt-4 w-full py-2 bg-sky-600 text-white font-bold text-xs rounded-lg hover:bg-sky-700">Unduh
+                                Excel</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 10: MANAJEMEN OTA FIRMWARE ================= -->
+            <section id="view-ota" class="space-y-4 hidden">
+                <!-- Header Banner OTA -->
+                <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-cyan-950 p-5 rounded-2xl text-white shadow-lg border border-slate-700/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-center space-x-3">
+                        <div class="p-3 bg-cyan-500/20 text-cyan-400 rounded-xl border border-cyan-500/30">
+                            <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-base sm:text-lg text-white">Manajemen Pembaruan Firmware OTA (Over-The-Air)</h3>
+                                <span class="px-2 py-0.5 bg-cyan-500/30 text-cyan-300 font-mono text-[10px] font-bold rounded-full border border-cyan-500/40">ESP32 Core</span>
+                            </div>
+                            <p class="text-xs text-slate-300">Update firmware ESP32 tanpa kabel secara nirkabel melalui transmisi MQTT & HTTP Binary Streaming</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 text-xs">
+                        <button onclick="fetchOtaInfo()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl border border-slate-700 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-arrows-rotate text-cyan-400"></i> Refresh Status
+                        </button>
+                        <button onclick="simulateOtaUpdate()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl transition flex items-center gap-1.5 shadow-md">
+                            <i class="fa-solid fa-play text-xs"></i> Simulasi OTA
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KPI / Status Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-semibold text-slate-500">Versi Firmware Aktif</span>
+                            <span class="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-code-branch"></i></span>
+                        </div>
+                        <div class="text-xl font-extrabold text-slate-900" id="otaActiveVersion">v1.0.0</div>
+                        <div class="text-[11px] text-emerald-600 mt-1 font-medium flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Device: <strong id="otaDeviceCode">DV-001</strong>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-semibold text-slate-500">Alamat IP ESP32</span>
+                            <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-network-wired"></i></span>
+                        </div>
+                        <div class="text-xl font-extrabold text-slate-900 font-mono" id="otaDeviceIp">192.168.1.5</div>
+                        <div class="text-[11px] text-slate-500 mt-1 font-medium">Koneksi Wi-Fi Lokal</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-semibold text-slate-500">Free Heap RAM ESP32</span>
+                            <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-microchip"></i></span>
+                        </div>
+                        <div class="text-xl font-extrabold text-slate-900 font-mono" id="otaFreeHeap">240,112 B</div>
+                        <div class="text-[11px] text-emerald-600 mt-1 font-medium">Memori Cukup untuk OTA</div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-semibold text-slate-500">Status OTA Engine</span>
+                            <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs"><i class="fa-solid fa-gauge-high"></i></span>
+                        </div>
+                        <div class="text-base font-extrabold text-indigo-700" id="otaEngineStatus">STANDBY</div>
+                        <div class="text-[11px] text-slate-500 mt-1 font-medium" id="otaEngineMsg">Siap menerima binary</div>
+                    </div>
+                </div>
+
+                <!-- Main Content: Upload Form + Progress & Log Console -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Left: Upload Form (5 cols) -->
+                    <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4 flex flex-col justify-between">
+                        <div>
+                            <div class="border-b border-slate-100 pb-3 mb-4">
+                                <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-upload text-cyan-600"></i> Upload & Deploy Firmware Baru
+                                </h4>
+                                <p class="text-xs text-slate-500 mt-0.5">Unggah file hasil kompilasi binary (.bin) untuk dipasang ke ESP32</p>
+                            </div>
+
+                            <form id="otaUploadForm" onsubmit="handleOtaFormSubmit(event)" class="space-y-4">
+                                <!-- File Dropzone -->
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">File Binary Firmware (.bin):</label>
+                                    <div class="border-2 border-dashed border-slate-300 hover:border-cyan-500 rounded-xl p-4 text-center cursor-pointer transition bg-slate-50 hover:bg-cyan-50/50" onclick="document.getElementById('firmwareFileInput').click()">
+                                        <input type="file" id="firmwareFileInput" accept=".bin,application/octet-stream" class="hidden" onchange="handleFileSelect(event)">
+                                        <i class="fa-solid fa-file-code text-3xl text-cyan-600 mb-2"></i>
+                                        <div class="text-xs font-bold text-slate-700" id="fileDropLabel">Klik atau Tarik File .bin ke Sini</div>
+                                        <div class="text-[11px] text-slate-400 mt-0.5" id="fileDropSub">Format: .bin | Maksimal 10 MB</div>
+                                    </div>
+                                </div>
+
+                                <!-- Target Version & Target Device -->
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Versi Target:</label>
+                                        <input type="text" id="targetVersionInput" placeholder="1.0.1" value="1.0.1" required
+                                            class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-mono focus:outline-none focus:border-cyan-500">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">Target Device:</label>
+                                        <select id="targetDeviceSelect" class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none">
+                                            <option value="DV-001">DV-001 (Semua Unit Aktif)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Host / IP Server Node.js untuk Download ESP32 -->
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
+                                        <span><i class="fa-solid fa-server text-cyan-600 mr-1"></i> Host / IP Server (Download ESP32):</span>
+                                        <span class="text-[10px] text-cyan-600 font-normal">Wi-Fi LAN IP</span>
+                                    </label>
+                                    <input type="text" id="otaServerHostInput" placeholder="192.168.18.81:3000" value="192.168.18.81:3000" required
+                                        class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-mono text-cyan-700 font-bold focus:outline-none focus:border-cyan-500">
+                                    <p class="text-[10px] text-slate-400 mt-1">Gunakan IP Wi-Fi PC Anda agar ESP32 dapat mengunduh binary melalui jaringan lokal</p>
+                                </div>
+
+                                <!-- Release Notes -->
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Rilis / Changelog:</label>
+                                    <textarea id="otaDescriptionInput" rows="2" placeholder="Contoh: Pembaruan stabilitas sensor DHT11 dan kalibrasi ADC..."
+                                        class="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-cyan-500"></textarea>
+                                </div>
+
+                                <button type="submit" id="btnUploadDeployOta"
+                                    class="w-full py-3 bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center space-x-2">
+                                    <i class="fa-solid fa-paper-plane"></i>
+                                    <span>Upload & Kirim Perintah OTA</span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Info Alert Box -->
+                        <div class="p-3 bg-cyan-50 border border-cyan-200 rounded-xl text-[11px] text-cyan-900 mt-2">
+                            <i class="fa-solid fa-circle-info text-cyan-600 mr-1"></i>
+                            <strong>Petunjuk:</strong> Ekspor file <code>.bin</code> melalui menu Arduino IDE: <em>Sketch -> Export Compiled Binary (Ctrl+Alt+S)</em>.
+                        </div>
+                    </div>
+
+                    <!-- Right: Progress & Live Terminal (7 cols) -->
+                    <div class="lg:col-span-7 bg-slate-900 text-white p-5 rounded-2xl border border-slate-800 shadow-lg flex flex-col justify-between space-y-4">
+                        <div>
+                            <!-- Header Status -->
+                            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
+                                <div>
+                                    <h4 class="font-bold text-sm text-cyan-400 flex items-center gap-2">
+                                        <i class="fa-solid fa-microchip"></i> Live OTA Pipeline & Execution Tracker
+                                    </h4>
+                                    <p class="text-xs text-slate-400 mt-0.5">Pemantauan progres unduhan dan penulisan memori flash secara real-time</p>
+                                </div>
+                                <span id="otaLiveBadge" class="px-2.5 py-1 bg-slate-800 text-slate-300 rounded-lg text-[10px] font-mono border border-slate-700">
+                                    STANDBY
+                                </span>
+                            </div>
+
+                            <!-- Progress Bar -->
+                            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                                <div class="flex justify-between text-xs font-bold">
+                                    <span id="otaProgressText" class="text-slate-300">Menunggu proses...</span>
+                                    <span id="otaProgressPercent" class="text-cyan-400 font-mono text-sm">0%</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-700">
+                                    <div id="otaProgressBar" class="bg-gradient-to-r from-cyan-500 to-emerald-500 h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <!-- 5-Step Pipeline Stages -->
+                            <div class="grid grid-cols-5 gap-1.5 text-center mt-3 text-[10px]">
+                                <div id="step-1" class="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">
+                                    <div class="font-bold">1. Upload</div>
+                                    <div class="text-[9px] text-slate-500">File ke Server</div>
+                                </div>
+                                <div id="step-2" class="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">
+                                    <div class="font-bold">2. Sinyal</div>
+                                    <div class="text-[9px] text-slate-500">MQTT Command</div>
+                                </div>
+                                <div id="step-3" class="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">
+                                    <div class="font-bold">3. Stream</div>
+                                    <div class="text-[9px] text-slate-500">HTTP Download</div>
+                                </div>
+                                <div id="step-4" class="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">
+                                    <div class="font-bold">4. Flash</div>
+                                    <div class="text-[9px] text-slate-500">Writing Flash</div>
+                                </div>
+                                <div id="step-5" class="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400">
+                                    <div class="font-bold">5. Reboot</div>
+                                    <div class="text-[9px] text-slate-500">Online Bar</div>
+                                </div>
+                            </div>
+
+                            <!-- Live Console Terminal -->
+                            <div class="mt-3">
+                                <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                                    <span><i class="fa-solid fa-terminal text-cyan-400 mr-1"></i> Console Log OTA:</span>
+                                    <button onclick="clearOtaConsole()" class="text-[10px] text-slate-500 hover:text-slate-300">Bersihkan Log</button>
+                                </div>
+                                <div id="otaConsoleLog" class="bg-slate-950 font-mono text-xs text-slate-300 p-3 rounded-xl border border-slate-800 h-44 overflow-y-auto custom-scrollbar space-y-1">
+                                    <div class="text-slate-500">[System] SiMONI-TANI KALTENG OTA Monitor Engine siap.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom: Firmware Binary Repository Table -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-boxes-stacked text-cyan-600"></i>
+                            <h4 class="font-bold text-slate-800 text-sm">Repositori Paket Firmware Tersimpan di Server</h4>
+                        </div>
+                        <span class="text-xs text-slate-500" id="firmwareCountLabel">0 Paket Firmware</span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-slate-600">
+                            <thead class="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] tracking-wider">
+                                <tr>
+                                    <th class="p-3">Versi</th>
+                                    <th class="p-3">Nama File Binary</th>
+                                    <th class="p-3">Ukuran File</th>
+                                    <th class="p-3">Catatan Rilis</th>
+                                    <th class="p-3">Waktu Diunggah</th>
+                                    <th class="p-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="firmwareHistoryTbody" class="divide-y divide-slate-100">
+                                <tr>
+                                    <td colspan="6" class="p-4 text-center text-slate-400">Belum ada paket firmware yang diunggah ke server.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- DEVICE DETAIL MODAL -->
+    <div id="deviceModal"
+        class="fixed inset-0 z-[2000] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-3">
+        <div
+            class="bg-white rounded-2xl max-w-2xl w-full p-5 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto custom-scrollbar">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                <div class="flex items-center space-x-3">
+                    <div
+                        class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-microchip"></i>
+                    </div>
+                    <div>
+                        <h3 id="modalDeviceCode" class="font-extrabold text-slate-800 text-base">DV-001</h3>
+                        <p id="modalFarmName" class="text-xs text-slate-500">Lahan Padi Food Estate Blok A - Kapuas</p>
+                    </div>
+                </div>
+                <button onclick="closeDeviceModal()"
+                    class="text-slate-400 hover:text-slate-600 text-xl font-bold px-2">&times;</button>
+            </div>
+
+            <!-- Modal Sensor Gauges -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-center">
+                    <span class="text-[10px] text-emerald-800 font-bold uppercase">Kelembaban Tanah</span>
+                    <div id="modalMoisture" class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-1">45.3 %</div>
+                    <span class="text-[9px] text-emerald-600 font-medium">Status: Ideal</span>
+                </div>
+                <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-center">
+                    <span class="text-[10px] text-amber-800 font-bold uppercase">Suhu Lahan</span>
+                    <div id="modalTemp" class="text-lg sm:text-xl font-extrabold text-amber-700 mt-1">29.1 °C</div>
+                    <span class="text-[9px] text-amber-600 font-medium">Status: Normal</span>
+                </div>
+                <div class="p-3 bg-sky-50 border border-sky-200 rounded-xl text-center">
+                    <span class="text-[10px] text-sky-800 font-bold uppercase">Nutrisi Tanah (EC)</span>
+                    <div id="modalNutrient" class="text-lg sm:text-xl font-extrabold text-sky-700 mt-1">1.8 mS/cm</div>
+                    <span class="text-[9px] text-sky-600 font-medium">Status: Sesuai</span>
+                </div>
+                <div class="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-center">
+                    <span class="text-[10px] text-indigo-800 font-bold uppercase">Daya Baterai (2S)</span>
+                    <div id="modalBattery" class="text-lg sm:text-xl font-extrabold text-indigo-700 mt-1">87 %</div>
+                    <span id="modalBatteryVolt" class="text-[9px] text-indigo-600 font-medium">7.95 V (Pin D35)</span>
+                </div>
+            </div>
+
+            <!-- Threshold Configuration Section -->
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4">
+                <h4 class="font-bold text-xs text-slate-800 mb-2 flex items-center">
+                    <i class="fa-solid fa-sliders text-emerald-600 mr-1.5"></i> Ambang Batas Sensor Perangkat Ini:
+                </h4>
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <span class="text-slate-500">Kelembaban Min / Max:</span>
+                        <div class="font-bold text-slate-800">35.0% - 70.0%</div>
+                    </div>
+                    <div>
+                        <span class="text-slate-500">Suhu Max Peringatan:</span>
+                        <div class="font-bold text-slate-800">35.0 °C</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Action Buttons -->
+            <div class="flex justify-end space-x-2 pt-2 border-t border-slate-100">
+                <button onclick="closeDeviceModal()"
+                    class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs rounded-xl">Tutup</button>
+                <button onclick="closeDeviceModal(); switchTab('field')"
+                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl">Buat
+                    Form Tindak Lanjut</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JAVASCRIPT APPLICATION LOGIC -->
+    <!-- Socket.IO Client -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // Global State & Datasets for Kalimantan Tengah IoT Monitoring
+        const KALTENG_DEVICES = [
+            {
+                id: 1,
+                device_code: "DV-001",
+                farm_name: "Lahan Padi Food Estate Blok A",
+                owner: "Kelompok Tani Harapan Maju",
+                kabupaten: "Kapuas",
+                kecamatan: "Dadahup",
+                crop: "Padi Inpari",
+                lat: -2.3333,
+                lng: 114.6167,
+                moisture: 45.3,
+                temp: 29.1,
+                air_temp: 31.0,
+                air_humidity: 60.0,
+                nutrient: 1.8,
+                battery: 87,
+                battery_v: 7.95,
+                signal: -75,
+                status: "normal",
+                program: "Food Estate Kapuas 2026",
+                last_seen: "Baru saja"
+            }
+        ];
+
+        let ALERTS_DATA = [];
+
+        const PROGRAMS_DATA = [
+            {
+                id: 1,
+                code: "PRG-2026-FE",
+                name: "Program Food Estate Kapuas & Pulang Pisau 2026",
+                desc: "Pemasangan 15 unit stasiun sensor IoT tanah & cuaca di kawasan Food Estate.",
+                active_devices: 12,
+                target_ha: "1.000 Ha"
+            },
+            {
+                id: 2,
+                code: "PRG-2026-HORTI",
+                name: "Bantuan Modernisasi Hortikultura Palangka Raya",
+                desc: "Dukungan sensor kelembaban otomatis untuk petani cabai & bawang merah.",
+                active_devices: 8,
+                target_ha: "250 Ha"
+            },
+            {
+                id: 3,
+                code: "PRG-2026-SAWIT",
+                name: "IoT Perkebunan Rakyat Kotim & Kobar",
+                desc: "Monitoring kesuburan tanah perkebunan kelapa sawit swadaya.",
+                active_devices: 8,
+                target_ha: "200 Ha"
+            }
+        ];
+
+        let leafletMapInstance = null;
+        let mapMarkersLayer = [];
+        let trendChartInstance = null;
+        let execAlertChartInstance = null;
+        let execProgramChartInstance = null;
+
+        window.onload = function () {
+            startLiveClock();
+            renderDashboardAlerts();
+            renderRegionalHealth();
+            initDashboardChart();
+            renderMonitoringTable();
+            renderAlertCenter();
+            renderProgramsList();
+            populateFieldWorkflowAlertSelect();
+            populateSimDeviceSelect();
+
+            // Setup Mobile Sidebar Toggle
+            document.getElementById('toggleMobileSidebar').addEventListener('click', function () {
+                const sidebar = document.getElementById('mainSidebar');
+                sidebar.classList.toggle('hidden');
+                sidebar.classList.toggle('fixed');
+                sidebar.classList.toggle('inset-y-0');
+                sidebar.classList.toggle('left-0');
+                sidebar.classList.toggle('z-[100]');
+            });
+        };
+
+        function startLiveClock() {
+            setInterval(() => {
+                const now = new Date();
+                document.getElementById('liveClock').innerText = now.toLocaleTimeString('id-ID') + ' WIB';
+            }, 1000);
+        }
+
+        function switchRole(role) {
+            const userLabel = document.getElementById('activeUserLabel');
+            const roleBadge = document.getElementById('activeRoleBadge');
+
+            if (role === 'super_admin') {
+                userLabel.innerText = "Super Admin";
+                roleBadge.innerText = "Sistem Utama Dinas";
+            } else if (role === 'admin_dinas') {
+                userLabel.innerText = "Operator Dinas";
+                roleBadge.innerText = "Admin Dinas TPHP";
+            } else if (role === 'petugas') {
+                userLabel.innerText = "Petugas PPL";
+                roleBadge.innerText = "PPL Lapangan Kalteng";
+                switchTab('field');
+            } else if (role === 'pimpinan') {
+                userLabel.innerText = "Dr. Ir. H. Kadis";
+                roleBadge.innerText = "Kepala Dinas TPHP";
+                switchTab('executive');
+            }
+        }
+
+        function switchTab(tabName) {
+            // Hide all views
+            const views = ['dashboard', 'map', 'monitoring', 'alerts', 'field', 'executive', 'programs', 'ingest', 'reports', 'ota'];
+            views.forEach(v => {
+                const el = document.getElementById(`view-${v}`);
+                if (el) el.classList.add('hidden');
+
+                const navBtn = document.getElementById(`nav-${v}`);
+                if (navBtn) {
+                    navBtn.classList.remove('bg-emerald-600', 'text-white', 'shadow-md');
+                    navBtn.classList.add('text-slate-400');
+                }
+            });
+
+            // Show target view
+            const activeView = document.getElementById(`view-${tabName}`);
+            if (activeView) activeView.classList.remove('hidden');
+
+            const activeNav = document.getElementById(`nav-${tabName}`);
+            if (activeNav) {
+                activeNav.classList.remove('text-slate-400');
+                activeNav.classList.add('bg-emerald-600', 'text-white', 'shadow-md');
+            }
+
+            // Lazy initialize Leaflet map if entering map tab
+            if (tabName === 'map') {
+                setTimeout(() => {
+                    initLeafletMap();
+                }, 200);
+            }
+
+            // Lazy init Exec charts
+            if (tabName === 'executive') {
+                setTimeout(() => {
+                    initExecCharts();
+                }, 200);
+            }
+
+            // Ambil data OTA jika masuk ke tab OTA
+            if (tabName === 'ota') {
+                fetchOtaInfo();
+            }
+        }
+
+        function renderDashboardAlerts() {
+            const tbody = document.getElementById('dashboardAlertsTbody');
+            tbody.innerHTML = '';
+
+            ALERTS_DATA.forEach(alt => {
+                let statusBadge = '';
+                if (alt.status === 'new') statusBadge = `<span class="px-2 py-0.5 bg-red-100 text-red-700 font-bold text-[10px] rounded-full">BARU</span>`;
+                else if (alt.status === 'acknowledged') statusBadge = `<span class="px-2 py-0.5 bg-amber-100 text-amber-700 font-bold text-[10px] rounded-full">DIPROSES</span>`;
+                else statusBadge = `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 font-bold text-[10px] rounded-full">SELESAI</span>`;
+
+                let severityBadge = alt.severity === 'critical' ? `<span class="text-red-600 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> ${alt.type}</span>` : `<span class="text-amber-600 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> ${alt.type}</span>`;
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition";
+                tr.innerHTML = `
+                    <td class="p-3 font-bold text-slate-800">${alt.device_code}<br><span class="text-[10px] font-normal text-slate-500">${alt.farm_name}</span></td>
+                    <td class="p-3">${alt.kabupaten}</td>
+                    <td class="p-3">${severityBadge}</td>
+                    <td class="p-3 font-mono text-[11px]">${alt.message.substring(0, 45)}...</td>
+                    <td class="p-3">${statusBadge}</td>
+                    <td class="p-3 text-[11px] text-slate-500">${alt.triggered_at}</td>
+                    <td class="p-3 text-right">
+                        <button onclick="switchTab('alerts')" class="px-2.5 py-1 bg-slate-800 text-white font-semibold text-[10px] rounded-lg hover:bg-slate-700">Tindak</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('kpi-active-alerts').innerText = ALERTS_DATA.filter(a => a.status !== 'resolved').length;
+            document.getElementById('sidebarAlertCount').innerText = `${ALERTS_DATA.filter(a => a.status === 'new').length} New`;
+            document.getElementById('headerAlertBadge').innerText = ALERTS_DATA.filter(a => a.status === 'new').length;
+        }
+
+        function renderRegionalHealth() {
+            const container = document.getElementById('regionalHealthList');
+            container.innerHTML = '';
+
+            const kabs = [
+                { name: "Kab. Kapuas", total: 8, normal: 7, critical: 1 },
+                { name: "Kota Palangka Raya", total: 5, normal: 4, critical: 1 },
+                { name: "Kab. Pulang Pisau", total: 6, normal: 5, critical: 1 },
+                { name: "Kab. Kotawaringin Timur", total: 5, normal: 5, critical: 0 },
+                { name: "Kab. Barito Utara", total: 4, normal: 4, critical: 0 },
+            ];
+
+            kabs.forEach(k => {
+                const pct = Math.round((k.normal / k.total) * 100);
+                const colorClass = pct > 80 ? 'bg-emerald-500' : (pct > 60 ? 'bg-amber-500' : 'bg-red-500');
+
+                const div = document.createElement('div');
+                div.className = "p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs";
+                div.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-bold text-slate-800">${k.name}</span>
+                        <span class="font-bold ${pct > 80 ? 'text-emerald-600' : 'text-amber-600'}">${pct}% Normal</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                        <div class="${colorClass} h-full rounded-full" style="width: ${pct}%"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>Total: ${k.total} Sensor</span>
+                        <span>${k.critical > 0 ? `<strong class="text-red-500">${k.critical} Perlu Cek</strong>` : 'Aman'}</span>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function initDashboardChart() {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            trendChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00'],
+                    datasets: [
+                        {
+                            label: 'Rata-Rata Kelembaban Tanah (%)',
+                            data: [42, 44, 46, 41, 38, 36, 40, 43],
+                            borderColor: '#059669',
+                            backgroundColor: 'rgba(5, 150, 105, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Rata-Rata Suhu Lahan (°C)',
+                            data: [26, 25, 27, 31, 34, 33, 29, 27],
+                            borderColor: '#d97706',
+                            backgroundColor: 'rgba(217, 119, 6, 0.05)',
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Jarak Ultrasonik (cm)',
+                            data: [15, 14, 16, 12, 11, 10, 13, 15],
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                            fill: true,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+                    scales: {
+                        y: { beginAtZero: false, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        function updateDashboardChart() {
+            if (!trendChartInstance) return;
+            // Simulate changing chart trend based on filter
+            const val = document.getElementById('chartCommodityFilter').value;
+            if (val === 'padi') {
+                trendChartInstance.data.datasets[0].data = [50, 52, 55, 48, 45, 42, 47, 50];
+            } else if (val === 'horti') {
+                trendChartInstance.data.datasets[0].data = [35, 36, 38, 30, 28, 29, 32, 34];
+            } else {
+                trendChartInstance.data.datasets[0].data = [42, 44, 46, 41, 38, 36, 40, 43];
+            }
+            trendChartInstance.update();
+        }
+
+        function initLeafletMap() {
+            if (leafletMapInstance) return; // Prevent duplicate initialization
+
+            // Center on Kalimantan Tengah (Palangka Raya reference)
+            leafletMapInstance = L.map('leafletMap').setView([-1.6800, 113.3800], 7);
+
+            // OpenStreetMap tile layer
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; Dinas TPHP Prov. Kalimantan Tengah | OpenStreetMap'
+            }).addTo(leafletMapInstance);
+
+            renderMapMarkers();
+        }
+
+        function renderMapMarkers() {
+            if (!leafletMapInstance) return;
+
+            // Clear old markers
+            mapMarkersLayer.forEach(m => leafletMapInstance.removeLayer(m));
+            mapMarkersLayer = [];
+
+            const selectedKab = document.getElementById('mapFilterKabupaten').value;
+            const selectedStatus = document.getElementById('mapFilterStatus').value;
+
+            KALTENG_DEVICES.forEach(dev => {
+                if (selectedKab !== 'all' && dev.kabupaten !== selectedKab) return;
+                if (selectedStatus !== 'all' && dev.status !== selectedStatus) return;
+
+                let markerColor = '#059669'; // normal
+                if (dev.status === 'warning') markerColor = '#d97706';
+                if (dev.status === 'critical') markerColor = '#dc2626';
+                if (dev.status === 'offline') markerColor = '#64748b';
+
+                // Custom SVG Marker Icon
+                const customIcon = L.divIcon({
+                    className: 'custom-leaflet-pin',
+                    html: `<div style="background-color: ${markerColor}; width: 22px; height: 22px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 8px rgba(0,0,0,0.4); display:flex; align-items:center; justify-center; color:white; font-size:10px;"><i class="fa-solid fa-seedling" style="margin:auto;"></i></div>`,
+                    iconSize: [22, 22],
+                    iconAnchor: [11, 11]
+                });
+
+                const marker = L.marker([dev.lat, dev.lng], { icon: customIcon }).addTo(leafletMapInstance);
+
+                const popupContent = `
+                    <div style="font-family: 'Plus Jakarta Sans', sans-serif; width: 220px;">
+                        <div style="font-weight: 800; font-size: 13px; color: #0f172a;">${dev.device_code} - ${dev.farm_name}</div>
+                        <div style="font-size: 11px; color: #64748b; margin-bottom: 6px;">Kab. ${dev.kabupaten} (${dev.crop})</div>
+                        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 4px 0;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 11px; margin-bottom: 6px;">
+                            <div>Kelembaban: <strong style="color:${dev.moisture < 35 ? '#dc2626' : '#059669'}">${dev.moisture}%</strong></div>
+                            <div>Suhu: <strong>${dev.temp}°C</strong></div>
+                        </div>
+                        <button onclick="openDeviceModal(${dev.id})" style="width: 100%; padding: 6px; background-color: #059669; color: white; border: none; border-radius: 6px; font-weight: bold; font-size: 11px; cursor: pointer;">
+                            Lihat Detail Sensor
+                        </button>
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent);
+                mapMarkersLayer.push(marker);
+            });
+        }
+
+        function renderMonitoringTable() {
+            const tbody = document.getElementById('monitoringTbody');
+            tbody.innerHTML = '';
+
+            KALTENG_DEVICES.forEach(dev => {
+                let statusBadge = '';
+                if (dev.status === 'normal') statusBadge = `<span class="px-2 py-1 bg-emerald-100 text-emerald-700 font-bold text-[10px] rounded-full">NORMAL</span>`;
+                else if (dev.status === 'warning') statusBadge = `<span class="px-2 py-1 bg-amber-100 text-amber-700 font-bold text-[10px] rounded-full">WARNING</span>`;
+                else if (dev.status === 'critical') statusBadge = `<span class="px-2 py-1 bg-red-100 text-red-700 font-bold text-[10px] rounded-full">KRITIS</span>`;
+                else statusBadge = `<span class="px-2 py-1 bg-slate-200 text-slate-600 font-bold text-[10px] rounded-full">OFFLINE</span>`;
+
+                let batIcon = 'fa-battery-full';
+                let batColor = 'text-emerald-600';
+                let batPulse = '';
+                const batVal = dev.battery !== undefined ? dev.battery : 85;
+                if (batVal <= 15) {
+                    batIcon = 'fa-battery-empty';
+                    batColor = 'text-red-600 font-bold';
+                    batPulse = 'animate-pulse';
+                } else if (batVal <= 30) {
+                    batIcon = 'fa-battery-quarter';
+                    batColor = 'text-red-500 font-bold';
+                } else if (batVal <= 60) {
+                    batIcon = 'fa-battery-half';
+                    batColor = 'text-amber-500';
+                } else if (batVal <= 85) {
+                    batIcon = 'fa-battery-three-quarters';
+                    batColor = 'text-emerald-600';
+                }
+                const vBatStr = (dev.battery_v !== undefined && dev.battery_v !== null) ? ` <span class="text-[10px] text-slate-500 font-mono">(${dev.battery_v}V)</span>` : '';
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition";
+                tr.innerHTML = `
+                    <td class="p-3 font-bold font-mono text-emerald-700">${dev.device_code}</td>
+                    <td class="p-3 font-semibold text-slate-800">${dev.farm_name}<br><span class="text-[10px] font-normal text-slate-500">${dev.owner}</span></td>
+                    <td class="p-3">${dev.kabupaten}<br><span class="text-[10px] text-slate-400">${dev.kecamatan}</span></td>
+                    <td class="p-3 font-medium text-slate-700"><span class="px-2 py-0.5 bg-slate-100 rounded text-[10px]">${dev.crop}</span></td>
+                    <td class="p-3 font-bold font-mono text-[11px] ${dev.moisture < 35 && dev.status !== 'offline' ? 'text-red-600 bg-red-50' : 'text-slate-800'}">
+                        <div class="flex justify-between border-b border-slate-200 pb-1 mb-1"><span>Tanah:</span> <span>${dev.moisture}%</span></div>
+                        <div class="flex justify-between text-slate-500"><span>Udara:</span> <span>${dev.air_humidity !== undefined ? dev.air_humidity : '-'}%</span></div>
+                    </td>
+                    <td class="p-3 font-bold font-mono text-[11px] ${dev.temp > 35 && dev.status !== 'offline' ? 'text-red-600 bg-red-50' : 'text-slate-800'}">
+                        <div class="flex justify-between border-b border-slate-200 pb-1 mb-1"><span>Tanah:</span> <span>${dev.temp} °C</span></div>
+                        <div class="flex justify-between text-slate-500"><span>Udara:</span> <span>${dev.air_temp !== undefined ? dev.air_temp : '-'} °C</span></div>
+                    </td>
+                    <td class="p-3 text-center font-bold font-mono text-slate-800">${dev.nutrient}</td>
+                    <td class="p-3 text-center text-[11px]">
+                        <span class="${batColor} ${batPulse}"><i class="fa-solid ${batIcon}"></i> ${batVal}%</span>${vBatStr}
+                        <div class="text-[10px] text-slate-400 mt-0.5">${dev.signal} dBm</div>
+                    </td>
+                    <td class="p-3 text-center">${statusBadge}</td>
+                    <td class="p-3 text-right">
+                        <button onclick="openDeviceModal(${dev.id})" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-[10px] rounded-lg">Detail</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('kpi-offline-devices').innerText = KALTENG_DEVICES.filter(d => d.status === 'offline').length;
+        }
+
+        function filterMonitoringTable() {
+            const query = document.getElementById('monitoringSearchInput').value.toLowerCase();
+            const rows = document.querySelectorAll('#monitoringTbody tr');
+
+            rows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                if (text.includes(query)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        function renderAlertCenter() {
+            const container = document.getElementById('alertCenterContainer');
+            container.innerHTML = '';
+
+            const statusFilter = document.getElementById('alertStatusFilter').value;
+
+            ALERTS_DATA.forEach(alt => {
+                if (statusFilter !== 'all' && alt.status !== statusFilter) return;
+
+                let borderClass = alt.severity === 'critical' ? 'border-l-4 border-l-red-600' : 'border-l-4 border-l-amber-500';
+
+                const card = document.createElement('div');
+                card.className = `bg-white p-5 rounded-2xl border border-slate-200 shadow-sm ${borderClass} space-y-3 flex flex-col justify-between`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold font-mono text-slate-800">${alt.device_code} - ${alt.farm_name}</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${alt.severity === 'critical' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}">${alt.severity.toUpperCase()}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-900 text-sm mt-1">${alt.type}</h4>
+                        <p class="text-xs text-slate-600 mt-1">${alt.message}</p>
+                        
+                        <div class="flex items-center space-x-3 text-[11px] text-slate-400 mt-3 pt-2 border-t border-slate-100">
+                            <span><i class="fa-solid fa-clock"></i> ${alt.triggered_at}</span>
+                            <span><i class="fa-solid fa-user"></i> ${alt.assigned_to}</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex flex-wrap gap-2 justify-between items-center">
+                        <button onclick="sendWhatsAppSim('${alt.device_code}', '${alt.type}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg flex items-center space-x-1.5">
+                            <i class="fa-brands fa-whatsapp"></i>
+                            <span>Kirim WA Alert (wazap.id)</span>
+                        </button>
+
+                        <div class="flex space-x-1">
+                            ${alt.status !== 'resolved' ? `
+                                <button onclick="resolveAlert(${alt.id})" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-lg">
+                                    Tandai Selesai
+                                </button>
+                            ` : `<span class="text-xs font-bold text-emerald-600"><i class="fa-solid fa-circle-check"></i> Selesai</span>`}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function sendWhatsAppSim(deviceCode, alertType) {
+            alert(`[SIMULASI WAZAP.ID] Notifikasi WhatsApp dikirim ke PPL Wilayah:\n\n"PERINGATAN DINAS TPHP KALTENG: Perangkat ${deviceCode} mendeteksi kondisi ${alertType}. Harap segera lakukan pemeriksaan lahan!"`);
+        }
+
+        function resolveAlert(alertId) {
+            const alt = ALERTS_DATA.find(a => a.id === alertId);
+            if (alt) {
+                alt.status = 'resolved';
+                renderAlertCenter();
+                renderDashboardAlerts();
+                populateFieldWorkflowAlertSelect();
+            }
+        }
+
+        function populateFieldWorkflowAlertSelect() {
+            const sel = document.getElementById('fieldSelectAlert');
+            if (!sel) return;
+            sel.innerHTML = '';
+
+            ALERTS_DATA.filter(a => a.status !== 'resolved').forEach(a => {
+                const opt = document.createElement('option');
+                opt.value = a.id;
+                opt.innerText = `${a.device_code} - ${a.farm_name} (${a.type})`;
+                sel.appendChild(opt);
+            });
+
+            if (sel.options.length === 0) {
+                const opt = document.createElement('option');
+                opt.innerText = "Tidak ada alarm aktif yang membutuhkan tindak lanjut";
+                sel.appendChild(opt);
+            }
+        }
+
+        function handleFieldWorkflowSubmit(e) {
+            e.preventDefault();
+            const alertId = parseInt(document.getElementById('fieldSelectAlert').value);
+            const notes = document.getElementById('fieldActionNote').value;
+            const targetStatus = document.getElementById('fieldTargetStatus').value;
+
+            const alt = ALERTS_DATA.find(a => a.id === alertId);
+            if (alt) {
+                alt.status = targetStatus;
+                alert(`Tindak lanjut berhasil disimpan untuk Perangkat ${alt.device_code}!\nStatus diperbarui menjadi: ${targetStatus.toUpperCase()}`);
+                document.getElementById('fieldWorkflowForm').reset();
+                renderAlertCenter();
+                renderDashboardAlerts();
+                populateFieldWorkflowAlertSelect();
+                switchTab('alerts');
+            }
+        }
+
+        function openDeviceModal(id) {
+            const dev = KALTENG_DEVICES.find(d => d.id === id);
+            if (!dev) return;
+
+            document.getElementById('modalDeviceCode').innerText = `${dev.device_code} - ${dev.farm_name}`;
+            document.getElementById('modalFarmName').innerText = `Pemilik: ${dev.owner} | Kab. ${dev.kabupaten} (${dev.crop})`;
+            document.getElementById('modalMoisture').innerText = `${dev.moisture} %`;
+            document.getElementById('modalTemp').innerText = `${dev.temp} °C`;
+            document.getElementById('modalNutrient').innerText = `${dev.nutrient} mS/cm`;
+            document.getElementById('modalBattery').innerText = `${dev.battery !== undefined ? dev.battery : 85} %`;
+            document.getElementById('modalBatteryVolt').innerText = `${dev.battery_v !== undefined && dev.battery_v !== null ? dev.battery_v + ' V (2S 18650)' : '7.80 V (2S 18650)'}`;
+
+            document.getElementById('deviceModal').classList.remove('hidden');
+        }
+
+        function closeDeviceModal() {
+            document.getElementById('deviceModal').classList.add('hidden');
+        }
+
+        function initExecCharts() {
+            if (execAlertChartInstance) return;
+
+            const ctx1 = document.getElementById('execAlertChart').getContext('2d');
+            execAlertChartInstance = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: ['Kapuas', 'Palangka Raya', 'Pulang Pisau', 'Kotim', 'Barito Utara'],
+                    datasets: [{
+                        label: 'Jumlah Alarm Kritis',
+                        data: [12, 8, 9, 4, 2],
+                        backgroundColor: '#dc2626',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            const ctx2 = document.getElementById('execProgramChart').getContext('2d');
+            execProgramChartInstance = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Food Estate Kapuas', 'Hortikultura Palangka Raya', 'Sawit Rakyat Kotim'],
+                    datasets: [{
+                        data: [15, 8, 8],
+                        backgroundColor: ['#059669', '#d97706', '#0284c7']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        function renderProgramsList() {
+            const container = document.getElementById('programListContainer');
+            container.innerHTML = '';
+
+            PROGRAMS_DATA.forEach(p => {
+                const div = document.createElement('div');
+                div.className = "p-4 border border-slate-200 rounded-xl bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+                div.innerHTML = `
+                    <div>
+                        <span class="px-2 py-0.5 bg-slate-200 text-slate-700 font-bold font-mono text-[10px] rounded">${p.code}</span>
+                        <h4 class="font-bold text-slate-800 text-sm mt-1">${p.name}</h4>
+                        <p class="text-xs text-slate-500">${p.desc}</p>
+                    </div>
+                    <div class="text-right flex sm:flex-col justify-between items-center sm:items-end text-xs font-bold text-emerald-700">
+                        <span>${p.active_devices} Stasiun Sensor</span>
+                        <span class="text-slate-500 font-normal">Target: ${p.target_ha}</span>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function populateSimDeviceSelect() {
+            const sel = document.getElementById('simDeviceSelect');
+            if (!sel) return;
+            sel.innerHTML = '';
+
+            KALTENG_DEVICES.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d.device_code;
+                opt.innerText = `${d.device_code} - ${d.farm_name} (${d.kabupaten})`;
+                sel.appendChild(opt);
+            });
+
+            loadDeviceSimData();
+        }
+
+        function loadDeviceSimData() {
+            const code = document.getElementById('simDeviceSelect').value;
+            const dev = KALTENG_DEVICES.find(d => d.device_code === code);
+            if (dev) {
+                document.getElementById('simMoisture').value = dev.moisture;
+                document.getElementById('simTemp').value = dev.temp;
+                document.getElementById('simNutrient').value = dev.nutrient;
+                document.getElementById('simBattery').value = dev.battery;
+                updateJsonPreview();
+            }
+        }
+
+        function updateJsonPreview() {
+            const code = document.getElementById('simDeviceSelect').value;
+            const batPct = parseInt(document.getElementById('simBattery').value);
+            const estVoltage = parseFloat((6.4 + (batPct / 100.0) * 2.0).toFixed(2));
+            const payload = {
+                device_code: code,
+                recorded_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                soil_moisture: parseFloat(document.getElementById('simMoisture').value),
+                temperature: parseFloat(document.getElementById('simTemp').value),
+                nutrient_value: parseFloat(document.getElementById('simNutrient').value),
+                battery_level: batPct,
+                battery_voltage: estVoltage,
+                signal_strength: -75
+            };
+            document.getElementById('jsonPayloadPreview').innerText = JSON.stringify(payload, null, 2);
+        }
+
+        function sendSimulatedIngest() {
+            updateJsonPreview();
+            const code = document.getElementById('simDeviceSelect').value;
+            const dev = KALTENG_DEVICES.find(d => d.device_code === code);
+
+            const m = parseFloat(document.getElementById('simMoisture').value);
+            const t = parseFloat(document.getElementById('simTemp').value);
+            const b = parseInt(document.getElementById('simBattery').value);
+            const v = parseFloat((6.4 + (b / 100.0) * 2.0).toFixed(2));
+
+            if (dev) {
+                dev.moisture = m;
+                dev.temp = t;
+                dev.nutrient = parseFloat(document.getElementById('simNutrient').value);
+                dev.battery = b;
+                dev.battery_v = v;
+                dev.last_seen = "Baru Saja (Simulasi Ingest)";
+
+                // Check Threshold Trigger
+                if (m < 35.0 || t > 35.0) {
+                    dev.status = "critical";
+                    // Push new alert
+                    ALERTS_DATA.unshift({
+                        id: Date.now(),
+                        device_code: dev.device_code,
+                        farm_name: dev.farm_name,
+                        kabupaten: dev.kabupaten,
+                        type: m < 35.0 ? "Peringatan Kekeringan Lahan" : "Suhu Lahan Panas Ekstrem",
+                        severity: "critical",
+                        status: "new",
+                        message: `Telemetry terbaru menunjukkan kelembaban: ${m}%, suhu: ${t}°C. Melewati threshold!`,
+                        triggered_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                        assigned_to: "Petugas PPL"
+                    });
+                } else {
+                    dev.status = "normal";
+                }
+
+                // Refresh UI
+                renderMonitoringTable();
+                renderDashboardAlerts();
+                renderAlertCenter();
+                renderMapMarkers();
+                populateFieldWorkflowAlertSelect();
+
+                document.getElementById('jsonResponsePreview').innerText = JSON.stringify({
+                    status: "success",
+                    code: 200,
+                    message: "Data sensor telemetry berhasil disimpan ke sensor_readings",
+                    alert_generated: (m < 35.0 || t > 35.0)
+                }, null, 2);
+
+                alert(`[SIMULASI INGEST HTTP 200] Data telemetry ${dev.device_code} berhasil diterima oleh server CodeIgniter 4! Dashboard telah diperbarui.`);
+            }
+        }
+
+        function downloadReport(title) {
+            alert(`[DOWNLOAD SIMULASI] Laporan "${title}" Dinas Pertanian Kalteng berhasil dibuat dan diunduh!`);
+        }
+
+        // =========================================================================
+        // INTEGRASI REAL-TIME ESP8266 SENSOR KELEMBABAN TANAH (A0)
+        // =========================================================================
+        let espPollingInterval = null;
+        let isEspConnected = false;
+
+        // Sanitasi URL Input ESP8266
+        function sanitizeEspUrl(input) {
+            let str = input.trim();
+            // Perbaiki typo umum seperti http// atau https//
+            str = str.replace(/^http\/\//i, "http://");
+            str = str.replace(/^https\/\//i, "https://");
+            if (!str.startsWith('http://') && !str.startsWith('https://')) {
+                str = 'http://' + str;
+            }
+            // Hapus path tambahan jika pengguna menempelkan URL lengkap /api/moisture
+            try {
+                const parsed = new URL(str);
+                return parsed.origin; // Mengembalikan contoh "http://192.168.1.32"
+            } catch (e) {
+                return str.replace(/\/$/, "");
+            }
+        }
+
+        function toggleEspConnection() {
+            if (isEspConnected) {
+                stopEspPolling();
+            } else {
+                startEspPolling();
+            }
+        }
+
+        function startEspPolling() {
+            const rawInput = document.getElementById('espIpInput').value;
+            const baseUrl = sanitizeEspUrl(rawInput);
+            document.getElementById('espIpInput').value = baseUrl;
+
+            const badge = document.getElementById('espStatusBadge');
+            badge.className = "px-3 py-1 bg-amber-950 text-amber-300 border border-amber-700 rounded-lg flex items-center gap-1.5";
+            badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping"></span> ESP8266: <strong>Menghubungkan...</strong>`;
+
+            document.getElementById('espBtnLabel').innerText = "Connecting...";
+
+            // Poll pertama kali
+            fetchEspMoisture(baseUrl, true);
+
+            // Set interval polling tiap 2 detik
+            if (espPollingInterval) clearInterval(espPollingInterval);
+            espPollingInterval = setInterval(() => {
+                fetchEspMoisture(baseUrl, false);
+            }, 2000);
+        }
+
+        function stopEspPolling() {
+            if (espPollingInterval) {
+                clearInterval(espPollingInterval);
+                espPollingInterval = null;
+            }
+            isEspConnected = false;
+            const badge = document.getElementById('espStatusBadge');
+            badge.className = "px-3 py-1 bg-slate-800 text-slate-400 border border-slate-700 rounded-lg flex items-center gap-1.5";
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> ESP8266: <strong>Standby</strong>`;
+
+            const btnLabel = document.getElementById('espBtnLabel');
+            if (btnLabel) btnLabel.innerText = "Konek ESP8266";
+        }
+
+        function fetchEspMoisture(baseUrl, isInitial) {
+            const endpoint = baseUrl + '/api/moisture';
+            const startTime = performance.now();
+
+            fetch(endpoint, { mode: 'cors', cache: 'no-store' })
+                .then(response => {
+                    if (!response.ok) throw new Error('HTTP Status ' + response.status + ' (' + response.statusText + ')');
+                    return response.json();
+                })
+                .then(data => {
+                    const latency = Math.round(performance.now() - startTime);
+                    isEspConnected = true;
+                    const badge = document.getElementById('espStatusBadge');
+
+                    let errTag = "";
+                    if (data.error_handler && data.error_handler.has_error) {
+                        errTag = ` <span class="text-amber-400 text-[10px]">(Warning: ${data.error_handler.last_error_message})</span>`;
+                    }
+
+                    badge.className = "px-3 py-1 bg-emerald-950 text-emerald-300 border border-emerald-700 rounded-lg flex items-center gap-1.5";
+                    badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> ESP8266: <strong class="text-emerald-300">${data.soil_moisture}% (Analog A0: ${data.raw_value} | ${latency}ms)</strong>${errTag}`;
+
+                    const btnLabel = document.getElementById('espBtnLabel');
+                    if (btnLabel) btnLabel.innerText = "Putus ESP8266";
+
+                    // Update UI Dashboard dengan data kelembaban live dari ESP8266
+                    updateDeviceWithEspData(data);
+
+                    if (isInitial) {
+                        console.log("Berhasil terhubung ke ESP8266:", data);
+                    }
+                })
+                .catch(err => {
+                    console.warn("Gagal fetch dari ESP8266:", err);
+                    if (isInitial) {
+                        stopEspPolling();
+                        alert(
+                            "⚠️ GAGAL KONEKSI KE ESP8266 DI: " + baseUrl + "\n\n" +
+                            "Rincian Error: " + err.message + "\n\n" +
+                            "DIAGNOSA & LANGKAH PENANGANAN:\n" +
+                            "1. UPLOAD KODE ESP8266 TERBARU:\n" +
+                            "   Pastikan file 'esp8266_moisture_dinas.ino' sudah ter-upload ke board NodeMCU.\n\n" +
+                            "2. CEK SERIAL MONITOR:\n" +
+                            "   Buka Serial Monitor di Arduino IDE (115200 baud). Pastikan bertuliskan 'IP ADDRESS STATIC: 192.168.1.32'.\n\n" +
+                            "3. BUKA DASHBOARD VIA LOCALHOST:\n" +
+                            "   Pastikan membuka http://localhost:8000/iotdinas.html (Bukan file:///).\n\n" +
+                            "4. GUNAKAN TOMBOL 'DIAGNOSA':\n" +
+                            "   Klik tombol [Diagnosa] di sebelah kanan tombol [Konek ESP8266] untuk tes mandiri."
+                        );
+                    } else {
+                        const badge = document.getElementById('espStatusBadge');
+                        badge.className = "px-3 py-1 bg-red-950 text-red-300 border border-red-700 rounded-lg flex items-center gap-1.5";
+                        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 animate-bounce"></span> ESP8266: <strong>Koneksi Terputus...</strong>`;
+                    }
+                });
+        }
+
+        function diagnoseEspConnection() {
+            const rawInput = document.getElementById('espIpInput').value;
+            const baseUrl = sanitizeEspUrl(rawInput);
+            const endpoint = baseUrl + '/api/moisture';
+
+            alert(`🔍 MEMULAI DIAGNOSA KONEKSI ESP8266...\n\nTarget URL: ${endpoint}\nBrowser Origin: ${window.location.origin}\n\nKlik OK untuk menjalankan tes pengujian HTTP...`);
+
+            const startTime = performance.now();
+            fetch(endpoint, { mode: 'cors', cache: 'no-store' })
+                .then(res => {
+                    const latency = Math.round(performance.now() - startTime);
+                    return res.json().then(json => ({ status: res.status, json, latency }));
+                })
+                .then(resData => {
+                    alert(
+                        `✅ DIAGNOSA BERHASIL (HTTP ${resData.status})!\n\n` +
+                        `Respons Time: ${resData.latency} ms\n` +
+                        `Device Code: ${resData.json.device_code}\n` +
+                        `Nilai Analog A0: ${resData.json.raw_value}\n` +
+                        `Kelembaban Tanah: ${resData.json.soil_moisture}%\n` +
+                        `Free Heap RAM: ${resData.json.free_heap} bytes\n\n` +
+                        `Koneksi antara IoT ESP8266 dan Template Dashboard 100% SINKRON & NORMAL!`
+                    );
+                })
+                .catch(err => {
+                    alert(
+                        `❌ DIAGNOSA GAGAL!\n\n` +
+                        `Pesan Error Browser: ${err.message}\n\n` +
+                        `PENYEBAB UTAMA:\n` +
+                        `• ESP8266 belum menyala / belum mengunci IP Static 192.168.1.32.\n` +
+                        `• Wi-Fi PC berbeda dengan Wi-Fi ESP8266 (Harus sama: JITARA.ID).\n` +
+                        `• Membuka dari file:/// bukan dari http://localhost:8000/iotdinas.html.`
+                    );
+                });
+        }
+
+        function updateDeviceWithEspData(data) {
+            const devCode = data.device_code || "DV-001";
+            let dev = KALTENG_DEVICES.find(d => d.device_code === devCode);
+            if (!dev) dev = KALTENG_DEVICES[0];
+
+            const moistureVal = parseFloat(data.soil_moisture);
+            const rawVal = data.raw_value;
+
+            dev.moisture = moistureVal;
+            dev.last_seen = "Baru Saja (ESP32 Live)";
+            if (data.distance_cm !== undefined) {
+                dev.distance_cm = data.distance_cm;
+                const distEl = document.getElementById('kpi-ultrasonic-distance');
+                if (distEl) distEl.innerText = data.distance_cm + " cm";
+            }
+
+            // Update level dan voltase baterai
+            if (data.battery_level !== undefined && data.battery_level !== null) {
+                dev.battery = Math.round(parseFloat(data.battery_level));
+            } else if (data.battery !== undefined && data.battery !== null) {
+                dev.battery = Math.round(parseFloat(data.battery));
+            }
+            if (data.battery_voltage !== undefined && data.battery_voltage !== null) {
+                dev.battery_v = parseFloat(data.battery_voltage);
+            }
+
+            // Pengecekan Ambang Batas Baterai Kritis (< 20%)
+            if (dev.battery < 20.0) {
+                let existingBatAlert = ALERTS_DATA.find(a => a.device_code === dev.device_code && a.status !== 'resolved' && a.type.includes("Baterai"));
+                if (!existingBatAlert) {
+                    ALERTS_DATA.unshift({
+                        id: Date.now() + 1,
+                        device_code: dev.device_code,
+                        farm_name: dev.farm_name,
+                        kabupaten: dev.kabupaten,
+                        type: "Peringatan Daya Baterai Kritis",
+                        severity: "warning",
+                        status: "new",
+                        message: `Tegangan baterai 2S perangkat ${dev.device_code} turun ke ${dev.battery_v ? dev.battery_v + 'V' : ''} (${dev.battery}%). Segera lakukan pengisian / penggantian baterai!`,
+                        triggered_at: new Date().toLocaleTimeString('id-ID') + ' WIB',
+                        assigned_to: "Petugas PPL Lapangan"
+                    });
+                }
+            }
+
+            // Pengecekan Ambang Batas Kelembaban (< 35%)
+            if (moistureVal < 35.0) {
+                dev.status = "critical";
+                let existingAlert = ALERTS_DATA.find(a => a.device_code === dev.device_code && a.status !== 'resolved' && a.type.includes("Kelembaban"));
+                if (!existingAlert) {
+                    ALERTS_DATA.unshift({
+                        id: Date.now(),
+                        device_code: dev.device_code,
+                        farm_name: dev.farm_name,
+                        kabupaten: dev.kabupaten,
+                        type: "Peringatan Kelembaban Rendah (Sensor)",
+                        severity: "critical",
+                        status: "new",
+                        message: `Telemetry live mendeteksi kadar air tanah kritis: ${moistureVal}% (Nilai Analog A0: ${rawVal}). Membutuhkan penyiraman segera!`,
+                        triggered_at: new Date().toLocaleTimeString('id-ID') + ' WIB',
+                        assigned_to: "Petugas PPL Lapangan"
+                    });
+                }
+            } else if (moistureVal < 40.0) {
+                dev.status = "warning";
+            } else {
+                dev.status = "normal";
+            }
+
+            // Real-time update dataset pada Trend Chart (Chart.js)
+            if (trendChartInstance && trendChartInstance.data && trendChartInstance.data.datasets) {
+                const ds = trendChartInstance.data.datasets[0];
+                if (ds && ds.data) {
+                    ds.data[ds.data.length - 1] = moistureVal;
+                }
+                const dsUl = trendChartInstance.data.datasets[2];
+                if (dsUl && dsUl.data && data.distance_cm !== undefined) {
+                    dsUl.data[dsUl.data.length - 1] = data.distance_cm;
+                }
+                trendChartInstance.update('none'); // Update halus tanpa animasi flicker
+            }
+
+            // Render ulang komponen UI
+            renderMonitoringTable();
+            renderDashboardAlerts();
+            renderAlertCenter();
+            renderMapMarkers();
+        }
+
+        // --- INTEGASI SOCKET.IO UNTUK MQTT ---
+        // Koneksi ke server Node.js lokal
+        const socket = io(); // Memerlukan script socket.io dimuat sebelumnya
+        socket.on('connect', () => {
+            console.log('Terhubung ke Server Node.js (MQTT Bridge)');
+            const statusBadge = document.getElementById('espStatusBadge');
+            if (statusBadge) {
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> MQTT: <strong>Connected</strong>`;
+            }
+            appendOtaLog("Terhubung ke server Node.js & MQTT Bridge.", "INFO");
+            fetchOtaInfo();
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Terputus dari Server Node.js');
+            const statusBadge = document.getElementById('espStatusBadge');
+            if (statusBadge) {
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500"></span> MQTT: <strong>Disconnected</strong>`;
+            }
+            appendOtaLog("Koneksi ke backend server terputus.", "WARN");
+        });
+
+        socket.on('sensor_data', (data) => {
+            console.log('Data MQTT Diterima via Socket.IO:', data);
+            
+            // Perbarui data device di KALTENG_DEVICES
+            const devCode = data.device_code || "DV-001";
+            let dev = KALTENG_DEVICES.find(d => d.device_code === devCode);
+            if (!dev) dev = KALTENG_DEVICES[0];
+
+            // Update nilai Suhu jika tersedia
+            if (data.temperature !== undefined && data.temperature !== null) {
+                dev.temp = data.temperature;
+            }
+            if (data.air_temperature !== undefined && data.air_temperature !== null) {
+                dev.air_temp = data.air_temperature;
+            }
+            if (data.air_humidity !== undefined && data.air_humidity !== null) {
+                dev.air_humidity = data.air_humidity;
+            }
+            if (data.battery_level !== undefined && data.battery_level !== null) {
+                dev.battery = Math.round(parseFloat(data.battery_level));
+            }
+            if (data.battery_voltage !== undefined && data.battery_voltage !== null) {
+                dev.battery_v = parseFloat(data.battery_voltage);
+            }
+
+            // Panggil fungsi update yang sudah ada untuk memperbarui UI
+            updateDeviceWithEspData(data);
+        });
+
+        socket.on('device_info', (data) => {
+            console.log('[Socket.IO] Device Info Diterima:', data);
+            updateDeviceInfoUi(data);
+
+            if (data.battery_level !== undefined || data.battery_pct !== undefined) {
+                const devCode = data.device_code || "DV-001";
+                let dev = KALTENG_DEVICES.find(d => d.device_code === devCode);
+                if (dev) {
+                    if (data.battery_level !== undefined) dev.battery = Math.round(data.battery_level);
+                    else if (data.battery_pct !== undefined) dev.battery = Math.round(data.battery_pct);
+                    if (data.battery_voltage !== undefined) dev.battery_v = data.battery_voltage;
+                    else if (data.battery_v !== undefined) dev.battery_v = data.battery_v;
+                    renderMonitoringTable();
+                }
+            }
+        });
+
+        socket.on('ota_status', (data) => {
+            console.log('[Socket.IO] OTA Status Diterima:', data);
+            updateOtaUi(data);
+        });
+
+        // =========================================================================
+        // LOGIKA CLIENT-SIDE FITUR OTA FIRMWARE UPDATE
+        // =========================================================================
+
+        let selectedFirmwareFile = null;
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            selectedFirmwareFile = file;
+            const dropLabel = document.getElementById('fileDropLabel');
+            const dropSub = document.getElementById('fileDropSub');
+
+            const sizeKb = (file.size / 1024).toFixed(1);
+            dropLabel.innerText = `File Terpilih: ${file.name}`;
+            dropSub.innerHTML = `<span class="text-cyan-600 font-bold font-mono">${sizeKb} KB</span> | Siap diunggah ke server`;
+
+            appendOtaLog(`File lokal dipilih: ${file.name} (${sizeKb} KB)`, "FILE");
+        }
+
+        function handleOtaFormSubmit(e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('firmwareFileInput');
+            const file = fileInput.files[0] || selectedFirmwareFile;
+
+            if (!file) {
+                alert("Harap pilih file binary (.bin) terlebih dahulu!");
+                return;
+            }
+
+            const version = document.getElementById('targetVersionInput').value.trim() || '1.0.1';
+            const desc = document.getElementById('otaDescriptionInput').value.trim() || 'Pembaruan firmware berkala';
+            const deviceCode = document.getElementById('targetDeviceSelect').value;
+            const hostInput = document.getElementById('otaServerHostInput');
+            const serverHost = hostInput ? hostInput.value.trim() : '192.168.18.81:3000';
+
+            const btn = document.getElementById('btnUploadDeployOta');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Mengunggah File ke Server...</span>`;
+
+            setPipelineStep(1, 'active');
+            appendOtaLog(`Memulai upload file binary ${file.name} (Versi: ${version})...`, "UPLOAD");
+
+            const formData = new FormData();
+            formData.append('firmware', file);
+            formData.append('version', version);
+            formData.append('description', desc);
+            formData.append('server_ip', serverHost.split(':')[0]);
+
+            fetch('/api/ota/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    appendOtaLog(`File tersimpan di server: ${data.firmware.filename}`, "SUCCESS");
+                    setPipelineStep(1, 'done');
+                    
+                    // Langsung deploy via MQTT
+                    btn.innerHTML = `<i class="fa-solid fa-tower-broadcast fa-fade"></i> <span>Mengirim Sinyal MQTT...</span>`;
+                    deployFirmware(data.firmware.filename, version, deviceCode);
+                    fetchOtaInfo();
+                } else {
+                    throw new Error(data.message || 'Gagal mengunggah file.');
+                }
+            })
+            .catch(err => {
+                appendOtaLog(`Error Upload: ${err.message}`, "ERROR");
+                alert(`Gagal Upload Firmware: ${err.message}`);
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>Upload & Kirim Perintah OTA</span>`;
+                setPipelineStep(1, 'error');
+            });
+        }
+
+        function deployFirmware(filename, version, deviceCode = 'DV-001') {
+            setPipelineStep(2, 'active');
+            appendOtaLog(`Mengirim sinyal perintah OTA (Topic: nudriin/ota/command) untuk target v${version}...`, "MQTT");
+
+            const hostInput = document.getElementById('otaServerHostInput');
+            const serverHost = hostInput ? hostInput.value.trim() : '192.168.18.81:3000';
+
+            fetch('/api/ota/deploy', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    filename: filename,
+                    version: version,
+                    device_code: deviceCode,
+                    server_host: serverHost
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                const btn = document.getElementById('btnUploadDeployOta');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>Upload & Kirim Perintah OTA</span>`;
+                }
+
+                if (data.success) {
+                    setPipelineStep(2, 'done');
+                    appendOtaLog(`Perintah OTA sukses terkirim via MQTT! Target URL: ${data.firmware_url || 'http://' + serverHost + '/firmware/' + filename}`, "SUCCESS");
+                } else {
+                    throw new Error(data.message || 'Gagal mengirim perintah OTA');
+                }
+            })
+            .catch(err => {
+                appendOtaLog(`Error Deploy: ${err.message}`, "ERROR");
+                setPipelineStep(2, 'error');
+            });
+        }
+
+        function fetchOtaInfo() {
+            fetch('/api/ota/info')
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    if (data.server_ip && data.server_port) {
+                        const hostInput = document.getElementById('otaServerHostInput');
+                        if (hostInput && (!hostInput.value || hostInput.value === '192.168.18.81:3000' || hostInput.value.includes('localhost') || hostInput.value.includes('192.168.56.'))) {
+                            hostInput.value = `${data.server_ip}:${data.server_port}`;
+                        }
+                    }
+                    if (data.device_info) updateDeviceInfoUi(data.device_info);
+                    if (data.latest_ota_status) updateOtaUi(data.latest_ota_status);
+                    if (data.history) renderFirmwareHistory(data.history);
+                }
+            })
+            .catch(err => {
+                console.warn('Gagal fetch /api/ota/info:', err);
+            });
+        }
+
+        function updateDeviceInfoUi(dev) {
+            if (!dev) return;
+            const vEl = document.getElementById('otaActiveVersion');
+            const ipEl = document.getElementById('otaDeviceIp');
+            const heapEl = document.getElementById('otaFreeHeap');
+            const codeEl = document.getElementById('otaDeviceCode');
+
+            if (vEl && dev.firmware_version) vEl.innerText = `v${dev.firmware_version}`;
+            if (ipEl && dev.ip) ipEl.innerText = dev.ip;
+            if (heapEl && dev.free_heap) heapEl.innerText = `${dev.free_heap.toLocaleString('id-ID')} B`;
+            if (codeEl && dev.device_code) codeEl.innerText = dev.device_code;
+
+            // Jika device info masuk setelah proses flashing, tandai Step 5 Reboot sebagai SELESAI
+            const pBar = document.getElementById('otaProgressBar');
+            const liveBadge = document.getElementById('otaLiveBadge');
+            const pTxt = document.getElementById('otaProgressText');
+            if (pBar && (pBar.style.width === '100%' || pBar.style.width === '90%')) {
+                setPipelineStep(1, 'done');
+                setPipelineStep(2, 'done');
+                setPipelineStep(3, 'done');
+                setPipelineStep(4, 'done');
+                setPipelineStep(5, 'done');
+                if (liveBadge) {
+                    liveBadge.className = "px-2.5 py-1 bg-emerald-500/20 text-emerald-300 rounded-lg text-[10px] font-mono border border-emerald-500/40";
+                    liveBadge.innerText = "ONLINE";
+                }
+                if (pTxt) pTxt.innerText = `ESP32 online dengan firmware baru v${dev.firmware_version}!`;
+                appendOtaLog(`🎉 ESP32 berhasil reboot dan online dengan Firmware v${dev.firmware_version}!`, "SUCCESS");
+            }
+        }
+
+        function updateOtaUi(statusData) {
+            if (!statusData) return;
+
+            const pBar = document.getElementById('otaProgressBar');
+            const pPct = document.getElementById('otaProgressPercent');
+            const pTxt = document.getElementById('otaProgressText');
+            const liveBadge = document.getElementById('otaLiveBadge');
+            const engineStatus = document.getElementById('otaEngineStatus');
+            const engineMsg = document.getElementById('otaEngineMsg');
+
+            const pct = Math.min(100, Math.max(0, statusData.progress || 0));
+            if (pBar) pBar.style.width = `${pct}%`;
+            if (pPct) pPct.innerText = `${pct}%`;
+            if (pTxt && statusData.message) pTxt.innerText = statusData.message;
+
+            const status = (statusData.status || 'IDLE').toUpperCase();
+            if (liveBadge) liveBadge.innerText = status;
+            if (engineStatus) engineStatus.innerText = status;
+            if (engineMsg && statusData.message) engineMsg.innerText = statusData.message;
+
+            // Pipeline Step Highlighting
+            if (status === 'COMMAND_SENT') {
+                setPipelineStep(1, 'done');
+                setPipelineStep(2, 'done');
+                setPipelineStep(3, 'active');
+            } else if (status === 'DOWNLOADING') {
+                setPipelineStep(1, 'done');
+                setPipelineStep(2, 'done');
+                setPipelineStep(3, 'active');
+                if (pct > 20) setPipelineStep(3, 'done');
+            } else if (status === 'FLASHING') {
+                setPipelineStep(1, 'done');
+                setPipelineStep(2, 'done');
+                setPipelineStep(3, 'done');
+                setPipelineStep(4, 'active');
+                if (pct >= 90) setPipelineStep(4, 'done');
+                if (pct >= 100) setPipelineStep(5, 'active');
+            } else if (status === 'SUCCESS') {
+                setPipelineStep(1, 'done');
+                setPipelineStep(2, 'done');
+                setPipelineStep(3, 'done');
+                setPipelineStep(4, 'done');
+                setPipelineStep(5, 'done');
+                if (liveBadge) liveBadge.className = "px-2.5 py-1 bg-emerald-500/20 text-emerald-300 rounded-lg text-[10px] font-mono border border-emerald-500/40";
+                appendOtaLog(`✨ Flashing sukses! ESP32 me-reboot dengan firmware baru.`, "SUCCESS");
+            } else if (status === 'FAILED') {
+                if (liveBadge) liveBadge.className = "px-2.5 py-1 bg-red-500/20 text-red-300 rounded-lg text-[10px] font-mono border border-red-500/40";
+                appendOtaLog(`❌ Flashing Gagal: ${statusData.message}`, "ERROR");
+            }
+
+            if (statusData.message) {
+                appendOtaLog(`[${status}] ${statusData.message} (${pct}%)`, "STATUS");
+            }
+        }
+
+        function setPipelineStep(stepNum, state) {
+            const el = document.getElementById(`step-${stepNum}`);
+            if (!el) return;
+
+            if (state === 'active') {
+                el.className = "p-2 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 animate-pulse";
+            } else if (state === 'done') {
+                el.className = "p-2 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300";
+            } else if (state === 'error') {
+                el.className = "p-2 rounded-lg bg-red-950 border border-red-500 text-red-300";
+            } else {
+                el.className = "p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400";
+            }
+        }
+
+        function renderFirmwareHistory(history) {
+            const tbody = document.getElementById('firmwareHistoryTbody');
+            const countLabel = document.getElementById('firmwareCountLabel');
+            if (!tbody) return;
+
+            tbody.innerHTML = '';
+            if (countLabel) countLabel.innerText = `${history.length} Paket Firmware`;
+
+            if (history.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada paket firmware yang diunggah ke server.</td></tr>`;
+                return;
+            }
+
+            history.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition";
+                const sizeKb = (item.size / 1024).toFixed(1);
+                const timeStr = new Date(item.uploaded_at).toLocaleString('id-ID');
+
+                tr.innerHTML = `
+                    <td class="p-3 font-bold font-mono text-cyan-700"><span class="px-2 py-0.5 bg-cyan-100 rounded text-[11px]">v${item.version}</span></td>
+                    <td class="p-3 font-mono text-[11px] text-slate-800 font-bold">${item.filename}</td>
+                    <td class="p-3 font-mono text-[11px]">${sizeKb} KB</td>
+                    <td class="p-3 text-slate-600">${item.description || '-'}</td>
+                    <td class="p-3 text-[11px] text-slate-400">${timeStr}</td>
+                    <td class="p-3 text-right">
+                        <div class="flex items-center justify-end space-x-1.5">
+                            <button onclick="deployFirmware('${item.filename}', '${item.version}')" 
+                                title="Deploy firmware ini ke ESP32"
+                                class="px-2.5 py-1 bg-slate-900 hover:bg-cyan-600 text-white font-bold text-[10px] rounded-lg transition flex items-center gap-1">
+                                <i class="fa-solid fa-bolt text-[9px]"></i> Flash OTA
+                            </button>
+                            <button onclick="deleteFirmware('${item.filename}')" 
+                                title="Hapus file binary ini dari server"
+                                class="px-2 py-1 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 hover:border-rose-600 font-bold text-[10px] rounded-lg transition flex items-center gap-1">
+                                <i class="fa-solid fa-trash-can text-[9px]"></i> Hapus
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function deleteFirmware(filename) {
+            if (!confirm(`Apakah Anda yakin ingin menghapus file firmware "${filename}" dari server?`)) {
+                return;
+            }
+
+            fetch('/api/ota/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ filename: filename })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    appendOtaLog(`File firmware ${filename} berhasil dihapus dari server.`, "INFO");
+                    if (data.history) {
+                        renderFirmwareHistory(data.history);
+                    } else {
+                        fetchOtaInfo();
+                    }
+                } else {
+                    alert(`Gagal menghapus firmware: ${data.message}`);
+                }
+            })
+            .catch(err => {
+                console.error('Error delete firmware:', err);
+                alert(`Gagal menghubungi server: ${err.message}`);
+            });
+        }
+
+        function appendOtaLog(message, tag = "INFO") {
+            const consoleEl = document.getElementById('otaConsoleLog');
+            if (!consoleEl) return;
+
+            const timeStr = new Date().toLocaleTimeString('id-ID');
+            let tagColor = 'text-slate-400';
+            if (tag === 'SUCCESS') tagColor = 'text-emerald-400 font-bold';
+            if (tag === 'ERROR') tagColor = 'text-red-400 font-bold';
+            if (tag === 'MQTT') tagColor = 'text-cyan-400';
+            if (tag === 'UPLOAD') tagColor = 'text-amber-400';
+
+            const logLine = document.createElement('div');
+            logLine.innerHTML = `<span class="text-slate-500">[${timeStr}]</span> <span class="${tagColor}">[${tag}]</span> ${message}`;
+            consoleEl.appendChild(logLine);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        function clearOtaConsole() {
+            const consoleEl = document.getElementById('otaConsoleLog');
+            if (consoleEl) {
+                consoleEl.innerHTML = `<div class="text-slate-500">[System] Console log dibersihkan.</div>`;
+            }
+        }
+
+        // Fungsi Simulasi OTA Test untuk pengujian UI tanpa board fisik
+        function simulateOtaUpdate() {
+            appendOtaLog("--- MEMULAI SIMULASI ALUR OTA FIRMWARE ---", "INFO");
+            let progress = 0;
+            
+            updateOtaUi({ status: 'UPLOADING', progress: 5, message: 'Mengunggah file .bin ke server (Simulasi)...' });
+            setPipelineStep(1, 'active');
+
+            setTimeout(() => {
+                setPipelineStep(1, 'done');
+                setPipelineStep(2, 'active');
+                updateOtaUi({ status: 'COMMAND_SENT', progress: 15, message: 'Perintah OTA dipublikasikan ke topik nudriin/ota/command...' });
+
+                setTimeout(() => {
+                    setPipelineStep(2, 'done');
+                    setPipelineStep(3, 'active');
+                    updateOtaUi({ status: 'DOWNLOADING', progress: 30, message: 'ESP32 mengunduh stream binary via HTTP (Chunk 1/4)...' });
+
+                    const simInterval = setInterval(() => {
+                        progress += 15;
+                        if (progress <= 85) {
+                            setPipelineStep(3, 'done');
+                            setPipelineStep(4, 'active');
+                            updateOtaUi({ status: 'FLASHING', progress: progress, message: `Menulis memori flash partisi OTA ESP32 (${progress}%)...` });
+                        } else {
+                            clearInterval(simInterval);
+                            setPipelineStep(4, 'done');
+                            setPipelineStep(5, 'active');
+                            updateOtaUi({ status: 'SUCCESS', progress: 100, message: 'Verifikasi checksum MD5 sukses! ESP32 me-restart otomatis...' });
+
+                            setTimeout(() => {
+                                setPipelineStep(5, 'done');
+                                updateDeviceInfoUi({
+                                    device_code: 'DV-001',
+                                    firmware_version: '1.0.1 (Baru)',
+                                    ip: '192.168.1.5',
+                                    free_heap: 242000
+                                });
+                                appendOtaLog("ESP32 kembali online dengan Firmware v1.0.1.", "SUCCESS");
+                                alert("🎉 [SIMULASI OTA SELESAI]\nSeluruh tahapan pipeline OTA (Upload -> MQTT -> HTTP Download -> Flashing -> Reboot) telah teruji dan berjalan 100% sempurna!");
+                            }, 1500);
+                        }
+                    }, 600);
+
+                }, 1000);
+            }, 800);
+        }
+    </script>
+</body>
+
+</html>
