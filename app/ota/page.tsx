@@ -41,7 +41,8 @@ export default function OtaPage() {
   };
 
   const simulateOtaPipeline = () => {
-    addConsoleLog('INFO', '--- MEMULAI SIMULASI ALUR 5-STAGE OTA FIRMWARE ---');
+    const devCode = activeDevice?.device_code || 'DV-001';
+    addConsoleLog('INFO', `--- MEMULAI SIMULASI ALUR 5-STAGE OTA FIRMWARE (${devCode}) ---`);
     let progress = 0;
 
     updateOtaStatus({
@@ -54,9 +55,9 @@ export default function OtaPage() {
       updateOtaStatus({
         status: 'COMMAND_SENT',
         progress: 15,
-        message: 'Perintah OTA dipublikasikan ke broker EMQX (nudriin/ota/command)...',
+        message: `Perintah OTA dipublikasikan ke broker EMQX (simoni/${devCode}/ota/command)...`,
       });
-      addConsoleLog('MQTT', 'Perintah OTA diteruskan ke topik nudriin/ota/command');
+      addConsoleLog('MQTT', `Perintah OTA diteruskan ke topik simoni/${devCode}/ota/command`);
 
       setTimeout(() => {
         updateOtaStatus({
@@ -86,10 +87,10 @@ export default function OtaPage() {
 
             setTimeout(() => {
               updateDeviceInfo({
-                device_code: 'DV-001',
+                device_code: devCode,
                 firmware_version: '1.0.2 (Baru)',
               });
-              addConsoleLog('SUCCESS', '🎉 ESP32 kembali online dengan Firmware v1.0.2!');
+              addConsoleLog('SUCCESS', `🎉 ESP32 (${devCode}) kembali online dengan Firmware v1.0.2!`);
               alert(
                 '🎉 [SIMULASI OTA SELESAI]\n\n' +
                   'Seluruh tahapan pipeline OTA:\n' +
@@ -121,7 +122,7 @@ export default function OtaPage() {
               </span>
             </div>
             <p className="text-xs text-slate-300">
-              Update firmware ESP32 nirkabel tanpa kabel melalui transmisi MQTT & HTTP Binary Streaming
+              Update firmware ESP32 nirkabel tanpa kabel melalui transmisi MQTT (simoni/+/...) & HTTP Binary Streaming
             </p>
           </div>
         </div>
@@ -169,7 +170,7 @@ export default function OtaPage() {
               <i className="fa-solid fa-network-wired"></i>
             </span>
           </div>
-          <div className="text-xl font-extrabold text-slate-900 font-mono">192.168.18.52</div>
+          <div className="text-xl font-extrabold text-slate-900 font-mono">{activeDevice?.ip || '192.168.18.52'}</div>
           <div className="text-[11px] text-slate-500 mt-1 font-medium">Koneksi Wi-Fi Lokal</div>
         </div>
 
@@ -181,7 +182,7 @@ export default function OtaPage() {
               <i className="fa-solid fa-microchip"></i>
             </span>
           </div>
-          <div className="text-xl font-extrabold text-slate-900 font-mono">240,112 B</div>
+          <div className="text-xl font-extrabold text-slate-900 font-mono">{activeDevice?.free_heap ? `${activeDevice.free_heap.toLocaleString('id-ID')} B` : '240,112 B'}</div>
           <div className="text-[11px] text-emerald-600 mt-1 font-medium">Memori Cukup untuk OTA</div>
         </div>
 

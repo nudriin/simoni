@@ -110,8 +110,10 @@ export function useMqttStream() {
       es.addEventListener('ota_command', (e) => {
         try {
           const data = JSON.parse(e.data);
-          updateOtaStatus({ status: 'COMMAND_SENT', progress: 15, message: 'Perintah OTA terkirim ke MQTT' });
-          addConsoleLog('MQTT', `Mengirim sinyal perintah OTA (Topic: nudriin/ota/command) untuk target v${data.version}...`);
+          const devCode = data.device_code || 'DV-001';
+          const topic = data.target_topic || `simoni/${devCode}/ota/command`;
+          updateOtaStatus({ status: 'COMMAND_SENT', progress: 15, message: `Perintah OTA terkirim ke topik ${topic}` });
+          addConsoleLog('MQTT', `Mengirim sinyal perintah OTA (Topic: ${topic}) untuk target v${data.version}...`);
         } catch {}
       });
 

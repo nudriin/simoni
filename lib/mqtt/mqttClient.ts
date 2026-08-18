@@ -1,6 +1,11 @@
 import mqtt, { MqttClient } from 'mqtt';
 import { EventEmitter } from 'events';
-import { MQTT_BROKER_URL, MQTT_TOPICS, OtaCommandPayload } from './mqttTopics';
+import {
+  MQTT_BROKER_URL,
+  MQTT_TOPIC_PATTERNS,
+  getDeviceOtaCommandTopic,
+  OtaCommandPayload,
+} from './mqttTopics';
 import { parseTelemetryPayload, NormalizedTelemetry } from './telemetryParser';
 
 class MqttBridgeEmitter extends EventEmitter {}
@@ -57,9 +62,11 @@ export function getMqttClient(): MqttClient {
     mqttEmitter.emit('mqtt_status', { connected: true, broker: MQTT_BROKER_URL });
 
     const topicsToSub = [
-      MQTT_TOPICS.SENSOR,
-      MQTT_TOPICS.DEVICE_INFO,
-      MQTT_TOPICS.OTA_STATUS,
+      MQTT_TOPIC_PATTERNS.SENSOR,
+      MQTT_TOPIC_PATTERNS.DEVICE_INFO,
+      MQTT_TOPIC_PATTERNS.OTA_STATUS,
+      'simoni/#',
+      'nudriin/#',
     ];
 
     client.subscribe(topicsToSub, (err) => {
@@ -88,28 +95,52 @@ export function getMqttClient(): MqttClient {
 
   client.on('message', (topic, message) => {
     const rawStr = message.toString();
+    console.log(`[MQTT In] Topik: ${topic} | Payload: ${rawStr}`);
+
     try {
       const rawJson = JSON.parse(rawStr);
 
-      if (topic === MQTT_TOPICS.OTA_STATUS || topic.includes('ota/status')) {
-        mqttEmitter.emit('ota_status', rawJson);
+      // Ekstrak device code dan subtopik dari topik: simoni/<device_code>/<subtopic...>
+      let deviceCodeFromTopic = rawJson.device_code || 'DV-001';
+      let subTopic = topic;
+
+      const topicParts = topic.split('/');
+      if (topicParts[0] === 'simoni' && topicParts.length >= 3) {
+        deviceCodeFromTopic = topicParts[1];
+        subTopic = topicParts.slice(2).join('/');
+      } else if (topicParts[0] === 'nudriin' && topicParts.length >= 2) {
+        subTopic = topicParts.slice(1).join('/');
+      }
+
+      if (subTopic === 'ota/status' || topic.includes('ota/status')) {
+        const otaData = {
+          device_code: deviceCodeFromTopic,
+          ...rawJson,
+        };
+        mqttEmitter.emit('ota_status', otaData);
         return;
       }
 
-      if (topic === MQTT_TOPICS.DEVICE_INFO || topic.includes('device/info')) {
-        const normalized = parseTelemetryPayload(rawJson);
+      if (subTopic === 'device/info' || topic.includes('device/info')) {
+        const normalized = parseTelemetryPayload({
+          device_code: deviceCodeFromTopic,
+          ...rawJson,
+        });
         const existing = latestReadings.get(normalized.device_code) || {
           device_code: normalized.device_code,
           timestamp: new Date().toISOString(),
         };
         latestReadings.set(normalized.device_code, { ...existing, ...normalized });
 
-        mqttEmitter.emit('device_info', rawJson);
+        mqttEmitter.emit('device_info', { device_code: deviceCodeFromTopic, ...rawJson });
         return;
       }
 
-      if (topic === MQTT_TOPICS.SENSOR || topic.includes('sensor')) {
-        const normalized = parseTelemetryPayload(rawJson);
+      if (subTopic === 'sensor' || topic.includes('sensor')) {
+        const normalized = parseTelemetryPayload({
+          device_code: deviceCodeFromTopic,
+          ...rawJson,
+        });
         const existing = latestReadings.get(normalized.device_code) || {
           device_code: normalized.device_code,
           timestamp: new Date().toISOString(),
@@ -127,25 +158,34 @@ export function getMqttClient(): MqttClient {
   return client;
 }
 
-export function publishOtaCommand(payload: OtaCommandPayload): Promise<{ success: boolean; message: string }> {
+export function publishOtaCommand(payload: OtaCommandPayload): Promise<{ success: boolean; message: string; target_topic: string }> {
   return new Promise((resolve) => {
     try {
       const client = getMqttClient();
       const payloadStr = JSON.stringify(payload);
+      const targetTopic = getDeviceOtaCommandTopic(payload.device_code || 'DV-001');
 
-      client.publish(MQTT_TOPICS.OTA_COMMAND, payloadStr, { qos: 1 }, (err) => {
+      client.publish(targetTopic, payloadStr, { qos: 1 }, (err) => {
         if (err) {
-          console.error('[MQTT] Error publishing OTA command:', err);
-          resolve({ success: false, message: err.message });
+          console.error(`[MQTT] Error publishing OTA command to ${targetTopic}:`, err);
+          resolve({ success: false, message: err.message, target_topic: targetTopic });
         } else {
-          console.log(`[MQTT] Published OTA Command to ${MQTT_TOPICS.OTA_COMMAND}:`, payload);
-          mqttEmitter.emit('ota_command_sent', payload);
-          resolve({ success: true, message: 'Perintah OTA berhasil dipublikasikan ke MQTT' });
+          console.log(`[MQTT] Published OTA Command to ${targetTopic}:`, payload);
+          mqttEmitter.emit('ota_command_sent', { ...payload, target_topic: targetTopic });
+          resolve({
+            success: true,
+            message: `Perintah OTA berhasil dipublikasikan ke topik ${targetTopic}`,
+            target_topic: targetTopic,
+          });
         }
       });
     } catch (e: any) {
       console.error('[MQTT] Exception publishing OTA command:', e);
-      resolve({ success: false, message: e.message || 'Gagal mengirim perintah MQTT' });
+      resolve({
+        success: false,
+        message: e.message || 'Gagal mengirim perintah MQTT',
+        target_topic: `simoni/${payload.device_code || 'DV-001'}/ota/command`,
+      });
     }
   });
 }

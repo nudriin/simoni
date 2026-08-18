@@ -38,8 +38,9 @@ export async function POST(request: NextRequest) {
     if (result.success) {
       return NextResponse.json({
         success: true,
-        message: 'Perintah pembaruan OTA berhasil dikirim ke broker MQTT!',
+        message: `Perintah pembaruan OTA berhasil dikirim ke topik ${result.target_topic}!`,
         firmware_url: downloadUrl,
+        target_topic: result.target_topic,
         payload: otaPayload,
       });
     } else {

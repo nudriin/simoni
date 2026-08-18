@@ -5,15 +5,16 @@ import { useFarmStore } from '@/lib/store/useFarmStore';
 import { FirmwarePackage } from '@/types';
 
 export const FirmwareHistoryTable: React.FC = () => {
-  const { firmwareHistory, setFirmwareHistory, serverIp, serverPort, addConsoleLog, updateOtaStatus } =
+  const { firmwareHistory, setFirmwareHistory, serverIp, serverPort, devices, addConsoleLog, updateOtaStatus } =
     useFarmStore();
 
   const handleDeploy = async (pkg: FirmwarePackage) => {
-    if (!confirm(`Deploy firmware "${pkg.filename}" (v${pkg.version}) ke ESP32 via MQTT?`)) {
+    const targetDevCode = devices[0]?.device_code || 'DV-001';
+    if (!confirm(`Deploy firmware "${pkg.filename}" (v${pkg.version}) ke perangkat ${targetDevCode} via MQTT?`)) {
       return;
     }
 
-    addConsoleLog('MQTT', `Memulai deploy firmware ${pkg.filename} (v${pkg.version})...`);
+    addConsoleLog('MQTT', `Memulai deploy firmware ${pkg.filename} (v${pkg.version}) ke ${targetDevCode}...`);
     updateOtaStatus({
       status: 'COMMAND_SENT',
       progress: 15,
@@ -28,18 +29,18 @@ export const FirmwareHistoryTable: React.FC = () => {
         body: JSON.stringify({
           filename: pkg.filename,
           version: pkg.version,
-          device_code: 'DV-001',
+          device_code: targetDevCode,
           server_host: `${serverIp}:${serverPort}`,
         }),
       });
 
       const data = await res.json();
       if (data.success) {
-        addConsoleLog('SUCCESS', `Perintah OTA berhasil dipublikasikan! URL: ${data.firmware_url}`);
+        addConsoleLog('SUCCESS', `Perintah OTA berhasil dipublikasikan ke topik ${data.target_topic || `simoni/${targetDevCode}/ota/command`}! URL: ${data.firmware_url}`);
         updateOtaStatus({
           status: 'DOWNLOADING',
           progress: 30,
-          message: 'ESP32 mulai mengunduh firmware via HTTP...',
+          message: `ESP32 (${targetDevCode}) mulai mengunduh firmware via HTTP...`,
         });
       } else {
         throw new Error(data.message || 'Gagal mengirim perintah');

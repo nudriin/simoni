@@ -8,7 +8,7 @@ interface OtaUploadFormProps {
 }
 
 export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested }) => {
-  const { serverIp, serverPort, allIps, addConsoleLog, updateOtaStatus, setFirmwareHistory } =
+  const { serverIp, serverPort, allIps, devices, addConsoleLog, updateOtaStatus, setFirmwareHistory } =
     useFarmStore();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -79,7 +79,7 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
         setFirmwareHistory(infoData.history);
       }
 
-      // Automatically trigger deploy to ESP32
+      // Automatically trigger deploy to ESP32 via dynamic topic simoni/<targetDevice>/ota/command
       const deployRes = await fetch('/api/ota/deploy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -95,12 +95,12 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
       if (deployData.success) {
         addConsoleLog(
           'MQTT',
-          `Sinyal OTA sukses dipublikasikan ke broker EMQX! Target URL: ${deployData.firmware_url}`
+          `Sinyal OTA sukses dipublikasikan ke topik ${deployData.target_topic || `simoni/${targetDevice}/ota/command`}! Target URL: ${deployData.firmware_url}`
         );
         updateOtaStatus({
           status: 'DOWNLOADING',
           progress: 30,
-          message: 'ESP32 menerima perintah & mulai mengunduh binary...',
+          message: `ESP32 (${targetDevice}) menerima perintah & mulai mengunduh binary...`,
         });
       } else {
         throw new Error(deployData.message || 'Gagal mengirim sinyal MQTT.');
@@ -123,7 +123,7 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
             <span>Upload & Deploy Firmware Baru</span>
           </h4>
           <p className="text-xs text-slate-500 mt-0.5">
-            Unggah file kompilasi binary (.bin) untuk dipasang ke ESP32 secara nirkabel
+            Unggah file kompilasi binary (.bin) untuk dipasang ke ESP32 secara nirkabel via MQTT
           </p>
         </div>
 
@@ -174,11 +174,13 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
               <select
                 value={targetDevice}
                 onChange={(e) => setTargetDevice(e.target.value)}
-                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none cursor-pointer"
+                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none cursor-pointer font-mono"
               >
-                <option value="DV-001">DV-001 (Semua Unit Aktif)</option>
-                <option value="DV-002">DV-002 (Sentra Cabai Rawit)</option>
-                <option value="DV-003">DV-003 (Lahan Pasang Surut)</option>
+                {devices.map((d) => (
+                  <option key={d.id} value={d.device_code}>
+                    {d.device_code} - {d.farm_name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -217,7 +219,7 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
               </div>
             )}
             <p className="text-[10px] text-slate-400 mt-1">
-              Gunakan IP Wi-Fi PC agar ESP32 dapat mengunduh berkas binary melalui jaringan lokal
+              Topik MQTT: <code className="text-cyan-700 font-bold">simoni/{targetDevice}/ota/command</code>
             </p>
           </div>
 

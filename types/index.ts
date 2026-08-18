@@ -25,6 +25,8 @@ export interface Device {
   firmware_version?: string;
   raw_adc?: number;
   distance_cm?: number;
+  ip?: string;
+  free_heap?: number;
 }
 
 export interface TelemetryPayload {
