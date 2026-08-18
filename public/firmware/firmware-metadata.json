@@ -1,12 +1,32 @@
 [
   {
-    "filename": "1787044339636_FarmMonitor.ino.bin",
+    "filename": "1787045751080_FarmMonitor.ino.bin",
     "originalname": "FarmMonitor.ino.bin",
     "version": "1.0.1",
-    "description": "Pembaruan firmware berkala",
+    "description": "Pembaruan firmware berkala stabilitas sensor DHT11 & kalibrasi ADC",
     "size": 1107312,
-    "download_url": "/firmware/1787044339636_FarmMonitor.ino.bin",
-    "uploaded_at": "2026-08-18T09:12:19.644Z",
-    "id": 1787044339645
+    "download_url": "/firmware/1787045751080_FarmMonitor.ino.bin",
+    "uploaded_at": "2026-08-18T09:35:51.096Z",
+    "id": 1787045751100
+  },
+  {
+    "filename": "1787045451512_FarmMonitor.ino.bin",
+    "originalname": "FarmMonitor.ino.bin",
+    "version": "1.0.1",
+    "description": "Pembaruan firmware berkala stabilitas sensor DHT11 & kalibrasi ADC",
+    "size": 1107312,
+    "download_url": "/firmware/1787045451512_FarmMonitor.ino.bin",
+    "uploaded_at": "2026-08-18T09:30:51.521Z",
+    "id": 1787045451523
+  },
+  {
+    "filename": "1787045364991_FarmMonitor.ino.bin",
+    "originalname": "FarmMonitor.ino.bin",
+    "version": "1.0.1",
+    "description": "Pembaruan firmware berkala stabilitas",
+    "size": 1107312,
+    "download_url": "/firmware/1787045364991_FarmMonitor.ino.bin",
+    "uploaded_at": "2026-08-18T09:29:24.995Z",
+    "id": 1787045364997
   }
 ]

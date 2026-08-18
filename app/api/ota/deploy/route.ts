@@ -16,13 +16,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let serverHost = body.server_host;
-    if (!serverHost || serverHost.includes('localhost') || serverHost.includes('127.0.0.1')) {
+    let rawHost = (body.server_host || '').trim();
+    let downloadUrl = '';
+
+    if (rawHost.startsWith('http://') || rawHost.startsWith('https://')) {
+      const cleanUrl = rawHost.replace(/\/+$/, '');
+      downloadUrl = `${cleanUrl}/firmware/${filename}`;
+    } else if (rawHost.length > 0) {
+      downloadUrl = `http://${rawHost.replace(/\/+$/, '')}/firmware/${filename}`;
+    } else {
       const { primaryIp, serverPort } = getLocalNetworkIps();
-      serverHost = `${primaryIp}:${serverPort}`;
+      downloadUrl = `http://${primaryIp}:${serverPort}/firmware/${filename}`;
     }
 
-    const downloadUrl = `http://${serverHost}/firmware/${filename}`;
     const timestamp = Date.now();
 
     const otaPayload = {

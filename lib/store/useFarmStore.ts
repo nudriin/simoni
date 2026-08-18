@@ -89,7 +89,7 @@ export const useFarmStore = create<FarmState>((set, get) => ({
       created_at: '2026-08-18 09:30:00',
     },
   ],
-  serverIp: '192.168.18.81',
+  serverIp: '192.168.1.20',
   serverPort: 3000,
   allIps: [],
   mqttConnected: false,

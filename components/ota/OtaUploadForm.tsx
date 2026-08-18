@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useFarmStore } from '@/lib/store/useFarmStore';
 
 interface OtaUploadFormProps {
@@ -14,13 +14,17 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [targetVersion, setTargetVersion] = useState('1.0.1');
   const [targetDevice, setTargetDevice] = useState('DV-001');
-  const [serverHost, setServerHost] = useState(
-    serverIp ? `${serverIp}:${serverPort}` : '192.168.18.81:3000'
-  );
+  const [serverHost, setServerHost] = useState('192.168.1.20:3000');
   const [description, setDescription] = useState(
     'Pembaruan firmware berkala stabilitas sensor DHT11 & kalibrasi ADC'
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (serverIp && serverPort) {
+      setServerHost(`${serverIp}:${serverPort}`);
+    }
+  }, [serverIp, serverPort]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -197,7 +201,7 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
               type="text"
               value={serverHost}
               onChange={(e) => setServerHost(e.target.value)}
-              placeholder="192.168.18.81:3000"
+              placeholder="192.168.1.20:3000"
               className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-mono text-cyan-750 font-bold focus:outline-none focus:border-cyan-500"
               required
             />
