@@ -114,34 +114,36 @@ export default function MonitoringPage() {
                 </tr>
               ) : (
                 filteredDevices.map((dev: Device) => {
+                  const isOffline = dev.status === 'offline';
+
                   let statusBadge = (
-                    <span className="px-2 py-1 bg-slate-200 text-slate-600 font-bold text-[10px] rounded-full">
+                    <span className="px-2.5 py-1 bg-slate-200 text-slate-600 font-bold text-[10px] rounded-full">
                       OFFLINE
                     </span>
                   );
 
-                  if (dev.status === 'normal') {
+                  if (!isOffline && dev.status === 'normal') {
                     statusBadge = (
-                      <span className="px-2 py-1 bg-emerald-100 text-emerald-700 font-bold text-[10px] rounded-full">
+                      <span className="px-2.5 py-1 bg-emerald-100 text-emerald-700 font-bold text-[10px] rounded-full">
                         NORMAL
                       </span>
                     );
-                  } else if (dev.status === 'warning') {
+                  } else if (!isOffline && dev.status === 'warning') {
                     statusBadge = (
-                      <span className="px-2 py-1 bg-amber-100 text-amber-700 font-bold text-[10px] rounded-full">
+                      <span className="px-2.5 py-1 bg-amber-100 text-amber-700 font-bold text-[10px] rounded-full">
                         WARNING
                       </span>
                     );
-                  } else if (dev.status === 'critical') {
+                  } else if (!isOffline && dev.status === 'critical') {
                     statusBadge = (
-                      <span className="px-2 py-1 bg-red-100 text-red-700 font-bold text-[10px] rounded-full animate-pulse">
+                      <span className="px-2.5 py-1 bg-red-100 text-red-700 font-bold text-[10px] rounded-full animate-pulse">
                         KRITIS
                       </span>
                     );
                   }
 
-                  const isMoistureCrit = dev.moisture < 35 && dev.status !== 'offline';
-                  const isTempCrit = dev.temp > 35 && dev.status !== 'offline';
+                  const isMoistureCrit = !isOffline && dev.moisture < 35;
+                  const isTempCrit = !isOffline && dev.temp > 35;
 
                   return (
                     <tr key={dev.id} className="hover:bg-slate-50 transition group">
@@ -174,37 +176,60 @@ export default function MonitoringPage() {
                           isMoistureCrit ? 'text-red-600 bg-red-50/70 rounded-lg' : 'text-slate-800'
                         }`}
                       >
-                        <div className="flex justify-between border-b border-slate-200/60 pb-0.5 mb-0.5">
-                          <span className="text-slate-500 font-normal">Tanah:</span>
-                          <span>{dev.moisture}%</span>
-                        </div>
-                        <div className="flex justify-between text-slate-500 font-normal">
-                          <span>Udara:</span>
-                          <span>{dev.air_humidity ?? '-'}%</span>
-                        </div>
+                        {isOffline ? (
+                          <div className="text-center text-slate-400 font-normal">
+                            <span>-</span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex justify-between border-b border-slate-200/60 pb-0.5 mb-0.5">
+                              <span className="text-slate-500 font-normal">Tanah:</span>
+                              <span>{dev.moisture}%</span>
+                            </div>
+                            <div className="flex justify-between text-slate-500 font-normal">
+                              <span>Udara:</span>
+                              <span>{dev.air_humidity !== undefined ? `${dev.air_humidity}%` : '-'}</span>
+                            </div>
+                          </>
+                        )}
                       </td>
                       <td
                         className={`p-3 font-bold font-mono text-[11px] ${
                           isTempCrit ? 'text-red-600 bg-red-50/70 rounded-lg' : 'text-slate-800'
                         }`}
                       >
-                        <div className="flex justify-between border-b border-slate-200/60 pb-0.5 mb-0.5">
-                          <span className="text-slate-500 font-normal">Tanah:</span>
-                          <span>{dev.temp} °C</span>
-                        </div>
-                        <div className="flex justify-between text-slate-500 font-normal">
-                          <span>Udara:</span>
-                          <span>{dev.air_temp ?? '-'} °C</span>
-                        </div>
+                        {isOffline ? (
+                          <div className="text-center text-slate-400 font-normal">
+                            <span>-</span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex justify-between border-b border-slate-200/60 pb-0.5 mb-0.5">
+                              <span className="text-slate-500 font-normal">Tanah:</span>
+                              <span>{dev.temp} °C</span>
+                            </div>
+                            <div className="flex justify-between text-slate-500 font-normal">
+                              <span>Udara:</span>
+                              <span>{dev.air_temp !== undefined ? `${dev.air_temp} °C` : '-'}</span>
+                            </div>
+                          </>
+                        )}
                       </td>
                       <td className="p-3 text-center font-bold font-mono text-slate-800">
-                        {dev.nutrient} <span className="text-[9px] font-normal text-slate-400">mS/cm</span>
+                        {isOffline ? (
+                          <span className="text-slate-400 font-normal">-</span>
+                        ) : (
+                          <>
+                            {dev.nutrient} <span className="text-[9px] font-normal text-slate-400">mS/cm</span>
+                          </>
+                        )}
                       </td>
                       <td className="p-3 text-center">
                         <BatteryIndicator
                           percentage={dev.battery}
                           voltage={dev.battery_v}
                           signalDbm={dev.signal}
+                          isOffline={isOffline}
                         />
                       </td>
                       <td className="p-3 text-center">{statusBadge}</td>

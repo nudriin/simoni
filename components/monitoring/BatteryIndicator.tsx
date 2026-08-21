@@ -5,6 +5,7 @@ interface BatteryIndicatorProps {
   voltage?: number | null;
   signalDbm?: number;
   compact?: boolean;
+  isOffline?: boolean;
 }
 
 export const BatteryIndicator: React.FC<BatteryIndicatorProps> = ({
@@ -12,7 +13,31 @@ export const BatteryIndicator: React.FC<BatteryIndicatorProps> = ({
   voltage,
   signalDbm,
   compact = false,
+  isOffline = false,
 }) => {
+  if (isOffline || (percentage === 0 && (voltage === undefined || voltage === null || voltage === 0))) {
+    if (compact) {
+      return (
+        <span className="inline-flex items-center gap-1 text-xs text-slate-400 font-mono">
+          <i className="fa-solid fa-power-off text-slate-400"></i>
+          <span>Offline</span>
+        </span>
+      );
+    }
+
+    return (
+      <div className="flex flex-col items-center justify-center text-center">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+          <i className="fa-solid fa-power-off text-sm text-slate-400"></i>
+          <span className="font-mono">Offline</span>
+        </span>
+        <span className="text-[10px] text-slate-400 mt-0.5 font-mono">
+          <i className="fa-solid fa-signal text-[9px] mr-0.5 text-slate-300"></i> - dBm
+        </span>
+      </div>
+    );
+  }
+
   const pct = Math.max(0, Math.min(100, Math.round(percentage)));
 
   let icon = 'fa-battery-full';
@@ -34,7 +59,6 @@ export const BatteryIndicator: React.FC<BatteryIndicatorProps> = ({
     textColor = 'text-emerald-600';
   }
 
-  // Calculate voltage from pct if not provided
   const computedVoltage = voltage ?? parseFloat((6.4 + (pct / 100.0) * 2.0).toFixed(2));
 
   if (compact) {

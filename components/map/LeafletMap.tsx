@@ -53,10 +53,11 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
       if (selectedKabupaten !== 'all' && dev.kabupaten !== selectedKabupaten) return;
       if (selectedStatus !== 'all' && dev.status !== selectedStatus) return;
 
+      const isOffline = dev.status === 'offline';
       let markerColor = '#059669'; // Normal
       if (dev.status === 'warning') markerColor = '#d97706';
       if (dev.status === 'critical') markerColor = '#dc2626';
-      if (dev.status === 'offline') markerColor = '#64748b';
+      if (isOffline) markerColor = '#64748b';
 
       const customIcon = L.divIcon({
         className: 'custom-leaflet-pin',
@@ -74,13 +75,13 @@ export const LeafletMap: React.FC<LeafletMapProps> = ({
 
       popupDiv.innerHTML = `
         <div style="font-weight: 800; font-size: 13px; color: #0f172a;">${dev.device_code} - ${dev.farm_name}</div>
-        <div style="font-size: 11px; color: #64748b; margin-bottom: 6px;">Kab. ${dev.kabupaten} (${dev.crop})</div>
+        <div style="font-size: 11px; color: #64748b; margin-bottom: 6px;">Kab. ${dev.kabupaten} (${dev.crop}) &bull; <span style="font-weight: bold; color: ${isOffline ? '#64748b' : '#059669'};">${isOffline ? 'OFFLINE' : 'ONLINE'}</span></div>
         <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 6px 0;">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11px; margin-bottom: 8px;">
-          <div>Kelembaban: <strong style="color:${dev.moisture < 35 && dev.status !== 'offline' ? '#dc2626' : '#059669'}">${dev.moisture}%</strong></div>
-          <div>Suhu: <strong>${dev.temp}°C</strong></div>
-          <div>Baterai: <strong>${dev.battery}%</strong></div>
-          <div>EC: <strong>${dev.nutrient}</strong></div>
+          <div>Kelembaban: <strong style="color:${isOffline ? '#64748b' : dev.moisture < 35 ? '#dc2626' : '#059669'}">${isOffline ? '-' : `${dev.moisture}%`}</strong></div>
+          <div>Suhu: <strong>${isOffline ? '-' : `${dev.temp}°C`}</strong></div>
+          <div>Baterai: <strong>${isOffline ? '-' : `${dev.battery}%`}</strong></div>
+          <div>EC: <strong>${isOffline ? '-' : `${dev.nutrient}`}</strong></div>
         </div>
       `;
 
