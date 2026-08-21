@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useFarmStore } from '@/lib/store/useFarmStore';
-import { Regency, Commodity, CommodityCategory, FarmerGroup, Device, District } from '@/types';
+import { Regency, Commodity, CommodityCategory, FarmerGroup, Device, District, ProgramKalteng } from '@/types';
 
-type MasterTab = 'wilayah' | 'komoditas' | 'kategori' | 'perangkat' | 'poktan';
+type MasterTab = 'wilayah' | 'komoditas' | 'kategori' | 'program' | 'perangkat' | 'poktan';
 
 export default function MasterDataPage() {
   const [activeTab, setActiveTab] = useState<MasterTab>('wilayah');
@@ -16,6 +16,7 @@ export default function MasterDataPage() {
   const [commodities, setCommodities] = useState<Commodity[]>([]);
   const [commodityCategories, setCommodityCategories] = useState<CommodityCategory[]>([]);
   const [farmerGroups, setFarmerGroups] = useState<FarmerGroup[]>([]);
+  const [masterPrograms, setMasterPrograms] = useState<ProgramKalteng[]>([]);
   const { devices, setDevices, showAlertModal, showToast, setSelectedDeviceForEdit } = useFarmStore();
 
   // Modals for Regency
@@ -56,6 +57,16 @@ export default function MasterDataPage() {
   const [comIdealEc, setComIdealEc] = useState('1.8');
   const [comIcon, setComIcon] = useState('fa-seedling');
 
+  // Modals for Program Bantuan & Strategis
+  const [showProgramModal, setShowProgramModal] = useState(false);
+  const [editProgram, setEditProgram] = useState<ProgramKalteng | null>(null);
+  const [progCode, setProgCode] = useState('');
+  const [progName, setProgName] = useState('');
+  const [progDesc, setProgDesc] = useState('');
+  const [progTargetHa, setProgTargetHa] = useState('');
+  const [progBudget, setProgBudget] = useState('');
+  const [progProgressPct, setProgProgressPct] = useState('0');
+
   // Modals for Device
   const [showDeviceModal, setShowDeviceModal] = useState(false);
   const [devCode, setDevCode] = useState('');
@@ -94,19 +105,21 @@ export default function MasterDataPage() {
   const loadMasterData = useCallback(async () => {
     setLoading(true);
     try {
-      const [regRes, comRes, catRes, fgRes, devRes] = await Promise.all([
+      const [regRes, comRes, catRes, fgRes, progRes, devRes] = await Promise.all([
         fetch('/api/master/regencies'),
         fetch('/api/master/commodities'),
         fetch('/api/master/commodity-categories'),
         fetch('/api/master/farmer-groups'),
+        fetch('/api/programs'),
         fetch('/api/devices'),
       ]);
 
-      const [regData, comData, catData, fgData, devData] = await Promise.all([
+      const [regData, comData, catData, fgData, progData, devData] = await Promise.all([
         regRes.json(),
         comRes.json(),
         catRes.json(),
         fgRes.json(),
+        progRes.json(),
         devRes.json(),
       ]);
 
@@ -114,6 +127,7 @@ export default function MasterDataPage() {
       if (comData.success && comData.commodities) setCommodities(comData.commodities);
       if (catData.success && catData.categories) setCommodityCategories(catData.categories);
       if (fgData.success && fgData.farmer_groups) setFarmerGroups(fgData.farmer_groups);
+      if (progData.success && progData.programs) setMasterPrograms(progData.programs);
       if (devData.success && devData.devices) setDevices(devData.devices);
     } catch (err) {
       console.warn('Gagal load master data:', err);
@@ -392,6 +406,59 @@ export default function MasterDataPage() {
     });
   };
 
+  // ================= CRUD HANDLERS: PROGRAM BANTUAN =================
+  const handleSaveProgram = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const isEdit = !!editProgram;
+      const res = await fetch('/api/programs', {
+        method: isEdit ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editProgram?.id,
+          code: progCode,
+          name: progName,
+          description: progDesc,
+          target_ha: progTargetHa,
+          budget_allocated: progBudget,
+          progress_pct: parseFloat(progProgressPct || '0'),
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        showToast('Berhasil', data.message, 'success');
+        setShowProgramModal(false);
+        setEditProgram(null);
+        loadMasterData();
+      } else {
+        showToast('Gagal', data.message, 'error');
+      }
+    } catch (err: any) {
+      showToast('Error', err.message, 'error');
+    }
+  };
+
+  const handleDeleteProgram = (p: ProgramKalteng) => {
+    showAlertModal({
+      type: 'warning',
+      title: 'Hapus Program Bantuan?',
+      subtitle: p.name,
+      message: `Apakah Anda yakin ingin menghapus program "${p.name}"? Perangkat yang terhubung akan dilepaskan dari alokasi program ini.`,
+      primaryAction: {
+        label: 'Ya, Hapus Program',
+        onClick: async () => {
+          const res = await fetch(`/api/programs?id=${p.id}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (data.success) {
+            showToast('Program Dihapus', data.message, 'info');
+            loadMasterData();
+          }
+        },
+      },
+    });
+  };
+
   // ================= CRUD HANDLERS: PERANGKAT =================
   const handleSaveDevice = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -522,6 +589,13 @@ export default function MasterDataPage() {
       c.code.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const filteredPrograms = masterPrograms.filter(
+    (p) =>
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.desc.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const filteredDevices = devices.filter(
     (d) =>
       d.device_code.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -557,7 +631,7 @@ export default function MasterDataPage() {
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Administrasi wilayah 14 kabupaten/kota Kalteng, kategori komoditas, ambang batas sensor, inventaris IoT, dan poktan
+              Administrasi wilayah 14 kabupaten/kota Kalteng, kategori komoditas, ambang batas sensor, program bantuan, inventaris IoT, dan poktan
             </p>
           </div>
         </div>
@@ -569,8 +643,8 @@ export default function MasterDataPage() {
             <span className="font-bold text-emerald-400 text-sm">{regencies.length} Kab/Kota</span>
           </div>
           <div className="bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700/80 text-center">
-            <span className="text-[10px] text-slate-400 block">Kategori</span>
-            <span className="font-bold text-purple-400 text-sm">{commodityCategories.length} Kategori</span>
+            <span className="text-[10px] text-slate-400 block">Program</span>
+            <span className="font-bold text-amber-400 text-sm">{masterPrograms.length} Agenda</span>
           </div>
           <div className="bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700/80 text-center">
             <span className="text-[10px] text-slate-400 block">Komoditas</span>
@@ -578,7 +652,7 @@ export default function MasterDataPage() {
           </div>
           <div className="bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700/80 text-center">
             <span className="text-[10px] text-slate-400 block">Perangkat</span>
-            <span className="font-bold text-amber-400 text-sm">{devices.length} Unit</span>
+            <span className="font-bold text-emerald-400 text-sm">{devices.length} Unit</span>
           </div>
         </div>
       </div>
@@ -629,7 +703,22 @@ export default function MasterDataPage() {
             }`}
           >
             <i className="fa-solid fa-tags text-purple-600"></i>
-            <span>3. Kategori Komoditas ({commodityCategories.length})</span>
+            <span>3. Kategori ({commodityCategories.length})</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveTab('program');
+              setSearchQuery('');
+            }}
+            className={`px-3 py-2 rounded-lg font-bold text-xs transition flex items-center gap-1.5 ${
+              activeTab === 'program'
+                ? 'bg-white text-emerald-700 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <i className="fa-solid fa-hand-holding-hand text-amber-600"></i>
+            <span>4. Program Bantuan ({masterPrograms.length})</span>
           </button>
 
           <button
@@ -644,7 +733,7 @@ export default function MasterDataPage() {
             }`}
           >
             <i className="fa-solid fa-microchip"></i>
-            <span>4. Perangkat IoT ({devices.length})</span>
+            <span>5. Perangkat ({devices.length})</span>
           </button>
 
           <button
@@ -659,7 +748,7 @@ export default function MasterDataPage() {
             }`}
           >
             <i className="fa-solid fa-users"></i>
-            <span>5. Poktan ({farmerGroups.length})</span>
+            <span>6. Poktan ({farmerGroups.length})</span>
           </button>
         </div>
 
@@ -671,7 +760,7 @@ export default function MasterDataPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari data..."
-              className="text-xs bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-8 py-2 w-44 sm:w-56 focus:outline-none focus:border-emerald-500"
+              className="text-xs bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-8 py-2 w-40 sm:w-52 focus:outline-none focus:border-emerald-500"
             />
             <i className="fa-solid fa-magnifying-glass absolute right-2.5 top-2.5 text-xs text-slate-400"></i>
           </div>
@@ -733,6 +822,25 @@ export default function MasterDataPage() {
             >
               <i className="fa-solid fa-plus text-[10px]"></i>
               <span>Tambah Kategori</span>
+            </button>
+          )}
+
+          {activeTab === 'program' && (
+            <button
+              onClick={() => {
+                setEditProgram(null);
+                setProgCode(`PRG-${new Date().getFullYear()}-0${masterPrograms.length + 1}`);
+                setProgName('');
+                setProgDesc('');
+                setProgTargetHa('500 Ha');
+                setProgBudget('Rp 750.000.000');
+                setProgProgressPct('50');
+                setShowProgramModal(true);
+              }}
+              className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center gap-1.5"
+            >
+              <i className="fa-solid fa-plus text-[10px]"></i>
+              <span>Tambah Program</span>
             </button>
           )}
 
@@ -1053,7 +1161,92 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= TAB 4: INVENTARIS PERANGKAT IOT ================= */}
+      {/* ================= TAB 4: PROGRAM BANTUAN & STRATEGIS (BARU!) ================= */}
+      {activeTab === 'program' && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-600">
+              <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] tracking-wider">
+                <tr>
+                  <th className="p-3">Kode Program</th>
+                  <th className="p-3">Nama Agenda / Program Bantuan</th>
+                  <th className="p-3">Target Lahan</th>
+                  <th className="p-3">Pagu Anggaran</th>
+                  <th className="p-3">Realisasi Progress</th>
+                  <th className="p-3 text-center">Stasiun IoT</th>
+                  <th className="p-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredPrograms.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-slate-400">
+                      Tidak ada program bantuan yang sesuai dengan filter pencarian.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPrograms.map((p) => (
+                    <tr key={p.id} className="hover:bg-slate-50 transition">
+                      <td className="p-3 font-mono font-bold text-amber-700">{p.code}</td>
+                      <td className="p-3">
+                        <div className="font-bold text-slate-900">{p.name}</div>
+                        <div className="text-[11px] text-slate-500 max-w-md line-clamp-1">{p.desc}</div>
+                      </td>
+                      <td className="p-3 font-semibold text-slate-800">{p.target_ha}</td>
+                      <td className="p-3 font-mono font-bold text-emerald-700">
+                        {p.budget_allocated || '-'}
+                      </td>
+                      <td className="p-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-24 bg-slate-200 h-2 rounded-full overflow-hidden">
+                            <div
+                              className="bg-emerald-600 h-full rounded-full"
+                              style={{ width: `${p.progress_pct || 0}%` }}
+                            ></div>
+                          </div>
+                          <span className="text-[10px] font-bold font-mono text-slate-700">
+                            {p.progress_pct || 0}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="p-3 text-center font-bold font-mono text-emerald-700">
+                        {p.active_devices || 0} Stasiun
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end space-x-1.5">
+                          <button
+                            onClick={() => {
+                              setEditProgram(p);
+                              setProgCode(p.code);
+                              setProgName(p.name);
+                              setProgDesc(p.desc);
+                              setProgTargetHa(p.target_ha || '');
+                              setProgBudget(p.budget_allocated || '');
+                              setProgProgressPct(String(p.progress_pct || 0));
+                              setShowProgramModal(true);
+                            }}
+                            className="px-2 py-1 bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-amber-700 font-semibold text-[10px] rounded-lg border border-slate-200 transition"
+                          >
+                            <i className="fa-solid fa-pen-to-square mr-1"></i> Edit
+                          </button>
+                          <button
+                            onClick={() => handleDeleteProgram(p)}
+                            className="px-2 py-1 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white font-semibold text-[10px] rounded-lg border border-rose-200 transition"
+                          >
+                            <i className="fa-solid fa-trash-can"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 5: INVENTARIS PERANGKAT IOT ================= */}
       {activeTab === 'perangkat' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -1140,7 +1333,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= TAB 5: KELOMPOK TANI ================= */}
+      {/* ================= TAB 6: KELOMPOK TANI ================= */}
       {activeTab === 'poktan' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -1225,6 +1418,119 @@ export default function MasterDataPage() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL FORM PROGRAM BANTUAN (BARU!) ================= */}
+      {showProgramModal && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="font-bold text-slate-900 text-sm">
+                {editProgram ? 'Edit Program Bantuan' : 'Tambah Program Bantuan Baru'}
+              </h3>
+              <button
+                onClick={() => setShowProgramModal(false)}
+                className="text-slate-400 hover:text-slate-700 text-lg"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProgram} className="space-y-3">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Kode Program:</label>
+                  <input
+                    type="text"
+                    value={progCode}
+                    onChange={(e) => setProgCode(e.target.value)}
+                    placeholder="PRG-2026-FE"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-mono uppercase font-bold text-amber-700"
+                    required
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Agenda Program:</label>
+                  <input
+                    type="text"
+                    value={progName}
+                    onChange={(e) => setProgName(e.target.value)}
+                    placeholder="Program Food Estate Kapuas & Pulpis"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-semibold"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Deskripsi Ruang Lingkup:</label>
+                <textarea
+                  rows={2}
+                  value={progDesc}
+                  onChange={(e) => setProgDesc(e.target.value)}
+                  placeholder="Penjelasan sasaran bantuan, alokasi stasiun IoT, dll..."
+                  className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2"
+                ></textarea>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Target Luas Lahan:</label>
+                  <input
+                    type="text"
+                    value={progTargetHa}
+                    onChange={(e) => setProgTargetHa(e.target.value)}
+                    placeholder="1.000 Ha"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Pagu Anggaran:</label>
+                  <input
+                    type="text"
+                    value={progBudget}
+                    onChange={(e) => setProgBudget(e.target.value)}
+                    placeholder="Rp 1.450.000.000"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-semibold text-emerald-700"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    Progress Realisasi:
+                  </label>
+                  <span className="font-mono text-xs font-bold text-emerald-700">{progProgressPct}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={progProgressPct}
+                  onChange={(e) => setProgProgressPct(e.target.value)}
+                  className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-emerald-600"
+                />
+              </div>
+
+              <div className="flex items-center justify-end space-x-2 pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowProgramModal(false)}
+                  className="px-3 py-2 bg-slate-100 text-slate-700 text-xs rounded-xl font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs rounded-xl font-bold"
+                >
+                  Simpan Program
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -1773,7 +2079,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= MODAL FORM DAFTAR PERANGKAT (DENGAN KECAMATAN DINAMIS SESUAI KABUPATEN) ================= */}
+      {/* ================= MODAL FORM DAFTAR PERANGKAT ================= */}
       {showDeviceModal && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
@@ -1931,7 +2237,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= MODAL FORM POKTAN (DENGAN KECAMATAN DINAMIS SESUAI KABUPATEN) ================= */}
+      {/* ================= MODAL FORM POKTAN ================= */}
       {showPoktanModal && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">

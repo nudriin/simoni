@@ -1,29 +1,55 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useFarmStore } from '@/lib/store/useFarmStore';
 import { ProgramKalteng } from '@/types';
 
 export default function ProgramsPage() {
-  const { programs } = useFarmStore();
+  const { programs: storePrograms, setPrograms: setStorePrograms } = useFarmStore();
+  const [livePrograms, setLivePrograms] = useState<ProgramKalteng[]>(storePrograms);
+
+  useEffect(() => {
+    fetch('/api/programs')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.programs) {
+          setLivePrograms(data.programs);
+          setStorePrograms(data.programs);
+        }
+      })
+      .catch((err) => console.warn('Gagal load programs:', err));
+  }, [setStorePrograms]);
+
+  const displayPrograms = livePrograms.length > 0 ? livePrograms : storePrograms;
 
   return (
     <div className="space-y-4">
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="flex items-center space-x-3 mb-2">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
-            <i className="fa-solid fa-hand-holding-hand"></i>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+              <i className="fa-solid fa-hand-holding-hand"></i>
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-800 text-base">Rekap Program Bantuan IoT Pertanian</h3>
+              <p className="text-xs text-slate-500">
+                Daftar alokasi perangkat sensor dan bantuan sarpras per kelompok tani Prov. Kalteng
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="font-bold text-slate-800 text-base">Rekap Program Bantuan IoT Pertanian</h3>
-            <p className="text-xs text-slate-500">
-              Daftar alokasi perangkat sensor dan bantuan sarpras per kelompok tani Prov. Kalteng
-            </p>
-          </div>
+
+          <Link
+            href="/master-data"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 font-bold text-xs rounded-xl border border-slate-200 transition shadow-2xs self-start sm:self-auto"
+          >
+            <i className="fa-solid fa-sliders text-xs"></i>
+            <span>Kelola di Master Data</span>
+          </Link>
         </div>
 
-        <div className="space-y-3 mt-5">
-          {programs.map((p: ProgramKalteng) => (
+        <div className="space-y-3 mt-4">
+          {displayPrograms.map((p: ProgramKalteng) => (
             <div
               key={p.id}
               className="p-5 border border-slate-200 rounded-2xl bg-slate-50 hover:bg-white hover:border-emerald-500 hover:shadow-md transition flex flex-col md:flex-row md:items-center justify-between gap-4"
