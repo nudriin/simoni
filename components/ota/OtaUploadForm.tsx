@@ -30,9 +30,21 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (serverIp && serverPort) {
-      setServerHost(`${serverIp}:${serverPort}`);
-    }
+    // Check if VPS domain is configured in settings API
+    fetch('/api/settings')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.success && d.settings?.server_public_url?.trim()) {
+          setServerHost(d.settings.server_public_url.trim());
+        } else if (serverIp && serverPort) {
+          setServerHost(`${serverIp}:${serverPort}`);
+        }
+      })
+      .catch(() => {
+        if (serverIp && serverPort) {
+          setServerHost(`${serverIp}:${serverPort}`);
+        }
+      });
   }, [serverIp, serverPort]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -71,7 +83,7 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
     updateOtaStatus({
       status: 'UPLOADING',
       progress: 5,
-      message: `Mengunggah berkas ${selectedFile.name} ke server...`,
+      message: `Mengunggah berkas ${selectedFile.name} ke server VPS...`,
     });
     addConsoleLog('UPLOAD', `Memulai pengunggahan ${selectedFile.name} (v${targetVersion})...`);
 
@@ -150,10 +162,10 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
         <div className="border-b border-slate-100 pb-3 mb-4">
           <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
             <i className="fa-solid fa-upload text-cyan-600"></i>
-            <span>Upload & Deploy Firmware Baru</span>
+            <span>Upload & Deploy Firmware Baru (VPS OTA)</span>
           </h4>
           <p className="text-xs text-slate-500 mt-0.5">
-            Unggah file kompilasi binary (.bin) untuk dipasang ke ESP32 secara nirkabel via MQTT
+            Unggah file kompilasi binary (.bin) untuk dipasang ke ESP32 secara nirkabel via MQTT & HTTP Stream
           </p>
         </div>
 
@@ -215,25 +227,33 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
             </div>
           </div>
 
-          {/* Host IP Input with Anti-VirtualBox Wi-Fi Priority */}
+          {/* Host IP / VPS Domain Input */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center justify-between">
-              <span>
-                <i className="fa-solid fa-server text-cyan-600 mr-1"></i> Host / IP Server (Download ESP32):
-              </span>
-              <span className="text-[10px] text-cyan-600 font-semibold">Wi-Fi LAN IP</span>
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-slate-700">
+                <i className="fa-solid fa-server text-cyan-600 mr-1"></i> Host / Domain VPS (Download ESP32):
+              </label>
+              {typeof window !== 'undefined' && (
+                <button
+                  type="button"
+                  onClick={() => setServerHost(window.location.origin)}
+                  className="text-[10px] text-cyan-700 hover:text-cyan-900 font-bold"
+                >
+                  Browser Origin
+                </button>
+              )}
+            </div>
             <input
               type="text"
               value={serverHost}
               onChange={(e) => setServerHost(e.target.value)}
-              placeholder="192.168.1.20:3000"
+              placeholder="https://simoni.kalteng.go.id atau 192.168.1.20:3000"
               className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 font-mono text-cyan-750 font-bold focus:outline-none focus:border-cyan-500"
               required
             />
-            {allIps.length > 1 && (
-              <div className="flex flex-wrap gap-1 mt-1 text-[10px]">
-                <span className="text-slate-400">Pilihan IP:</span>
+            {allIps.length > 0 && (
+              <div className="flex flex-wrap gap-1 mt-1.5 text-[10px]">
+                <span className="text-slate-400">Pilihan Host:</span>
                 {allIps
                   .filter((ip) => !ip.isVirtual)
                   .map((ip, i) => (
@@ -249,7 +269,7 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
               </div>
             )}
             <p className="text-[10px] text-slate-400 mt-1">
-              Topik MQTT: <code className="text-cyan-700 font-bold">simoni/{targetDevice}/ota/command</code>
+              Topik Sinyal MQTT: <code className="text-cyan-700 font-bold">simoni/{targetDevice}/ota/command</code>
             </p>
           </div>
 

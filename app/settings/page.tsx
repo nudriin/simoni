@@ -29,6 +29,7 @@ export default function SettingsPage() {
   });
 
   // Server & Network Settings State
+  const [serverPublicUrl, setServerPublicUrl] = useState('');
   const [serverLanIp, setServerLanIp] = useState('192.168.1.20');
   const [serverPort, setServerPort] = useState('3000');
   const [networkInterfaces, setNetworkInterfaces] = useState<NetworkInterfaceInfo[]>([]);
@@ -56,6 +57,7 @@ export default function SettingsPage() {
         if (s.mqtt_client_prefix) setMqttClientPrefix(s.mqtt_client_prefix);
         if (s.mqtt_root_topic) setMqttRootTopic(s.mqtt_root_topic);
 
+        if (s.server_public_url !== undefined) setServerPublicUrl(s.server_public_url);
         if (s.server_lan_ip) setServerLanIp(s.server_lan_ip);
         if (s.server_port) setServerPort(s.server_port);
 
@@ -110,6 +112,15 @@ export default function SettingsPage() {
     }
   };
 
+  // Auto-detect public URL from browser origin
+  const handleDetectCurrentOrigin = () => {
+    if (typeof window !== 'undefined') {
+      const origin = window.location.origin;
+      setServerPublicUrl(origin);
+      showToast('Domain Terdeteksi', `URL Publik disetel ke ${origin}`, 'info');
+    }
+  };
+
   // Save Settings
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,6 +136,7 @@ export default function SettingsPage() {
           mqtt_password: mqttPassword,
           mqtt_client_prefix: mqttClientPrefix,
           mqtt_root_topic: mqttRootTopic,
+          server_public_url: serverPublicUrl.trim(),
           server_lan_ip: serverLanIp,
           server_port: serverPort,
           offline_timeout_minutes: offlineTimeoutMinutes,
@@ -148,10 +160,10 @@ export default function SettingsPage() {
           title: 'Pengaturan Berhasil Disimpan',
           subtitle: 'Konfigurasi Sistem SiMONI-TANI',
           badge: 'Aktif',
-          message: 'Konfigurasi MQTT, jaringan server, dan ambang batas telemetri berhasil diperbarui dan diselaraskan ke database MySQL.',
+          message: 'Konfigurasi MQTT, jaringan VPS server, dan ambang batas telemetri berhasil diperbarui dan diselaraskan ke database MySQL.',
           details: [
             { label: 'MQTT Broker Target', value: fullBrokerUrl, color: 'emerald' },
-            { label: 'Server IP OTA', value: `http://${serverLanIp}:${serverPort}`, color: 'cyan' },
+            { label: 'Public VPS URL', value: serverPublicUrl || `http://${serverLanIp}:${serverPort}`, color: 'cyan' },
             { label: 'Prefix Topik', value: mqttRootTopic, color: 'slate' },
           ],
         });
@@ -204,7 +216,7 @@ export default function SettingsPage() {
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Kelola server MQTT Broker, IP Gateway OTA, interval telemetri, dan parameter operasional
+              Kelola server MQTT Broker, IP/Domain VPS Gateway OTA, interval telemetri, dan parameter operasional
             </p>
           </div>
         </div>
@@ -254,7 +266,7 @@ export default function SettingsPage() {
           }`}
         >
           <i className="fa-solid fa-network-wired"></i>
-          <span>2. Jaringan & Gateway OTA</span>
+          <span>2. Jaringan & VPS Gateway OTA</span>
         </button>
 
         <button
@@ -291,7 +303,7 @@ export default function SettingsPage() {
               <div>
                 <h3 className="font-bold text-slate-800 text-base">Konfigurasi Server Broker MQTT</h3>
                 <p className="text-xs text-slate-500">
-                  Pengaturan broker pengirim telemetri stasiun sensor IoT dan jalur publikasi OTA Firmware
+                  Pengaturan broker pengirim telemetri stasiun sensor IoT dan jalur sinyal OTA Firmware
                 </p>
               </div>
 
@@ -469,20 +481,47 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* ================= TAB 2: NETWORK & OTA GATEWAY ================= */}
+        {/* ================= TAB 2: NETWORK & VPS OTA GATEWAY ================= */}
         {activeTab === 'network' && (
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
             <div className="border-b border-slate-100 pb-4">
-              <h3 className="font-bold text-slate-800 text-base">Konfigurasi Jaringan & Gateway OTA</h3>
+              <h3 className="font-bold text-slate-800 text-base">Konfigurasi Jaringan VPS & Gateway OTA</h3>
               <p className="text-xs text-slate-500">
-                Pilih alamat IP host server ini agar perangkat ESP32 dapat mengunduh berkas firmware `.bin` melalui Wi-Fi lokal
+                Tentukan domain publik atau alamat IP server agar perangkat ESP32 di lahan dapat mengunduh firmware `.bin` melalui internet
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Public VPS Domain / URL Option */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700">
+                  Alamat Domain Publik / IP VPS (Rekomendasi untuk Deploy VPS):
+                </label>
+                <button
+                  type="button"
+                  onClick={handleDetectCurrentOrigin}
+                  className="text-[11px] text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <i className="fa-solid fa-crosshairs text-[10px]"></i>
+                  <span>Gunakan URL Browser Saat Ini</span>
+                </button>
+              </div>
+              <input
+                type="text"
+                value={serverPublicUrl}
+                onChange={(e) => setServerPublicUrl(e.target.value)}
+                placeholder="Contoh: https://simoni.kalteng.go.id atau http://103.123.45.67:3000"
+                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:border-indigo-500 font-mono font-semibold text-slate-800"
+              />
+              <p className="text-[11px] text-slate-500">
+                *Jika diisi, URL ini akan otomatis dikirimkan ke ESP32 saat deploy OTA. Kosongkan jika ingin sistem mendeteksi secara otomatis dari IP lokal LAN di bawah.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Pilih Alamat IP Host Server (untuk ESP32):
+                  Pilihan Fallback IP Host Lokal (Development / LAN):
                 </label>
                 <select
                   value={serverLanIp}
@@ -515,15 +554,17 @@ export default function SettingsPage() {
             </div>
 
             {/* Live Preview Box */}
-            <div className="p-4 bg-indigo-50/60 rounded-2xl border border-indigo-200">
+            <div className="p-4 bg-indigo-50/70 rounded-2xl border border-indigo-200">
               <span className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider block mb-1">
-                Preview URL Distribusi Firmware ESP32:
+                Preview URL Unduhan Firmware yang Diterima ESP32:
               </span>
-              <code className="text-xs font-mono text-indigo-900 font-bold bg-white px-3 py-1.5 rounded-lg border border-indigo-200 block truncate">
-                http://{serverLanIp}:{serverPort}/firmware/[TIMESTAMP]_FarmMonitor.ino.bin
+              <code className="text-xs font-mono text-indigo-900 font-bold bg-white px-3 py-2 rounded-lg border border-indigo-200 block truncate">
+                {serverPublicUrl.trim()
+                  ? `${serverPublicUrl.trim().replace(/\/+$/, '')}/firmware/[TIMESTAMP]_FarmMonitor.bin`
+                  : `http://${serverLanIp}:${serverPort}/firmware/[TIMESTAMP]_FarmMonitor.bin`}
               </code>
               <p className="text-[11px] text-indigo-700 mt-1.5">
-                Pastikan perangkat ESP32 berada pada jaringan Wi-Fi / subnet yang sama atau IP publik / tunnel dapat dijangkau oleh ESP32.
+                Pastikan perangkat ESP32 dapat mengakses URL ini melalui jaringan internet seluler / Wi-Fi lapangan.
               </p>
             </div>
           </div>
