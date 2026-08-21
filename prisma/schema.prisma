@@ -27,13 +27,106 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
+  regencyId Int?     @map("regency_id")
+  regency   Regency? @relation(fields: [regencyId], references: [id], onDelete: SetNull)
+
   fieldReports FieldActionReport[]
   alerts       AlertIncident[]
 
   @@map("users")
 }
 
-// ================= 2. PROGRAM STRATEGIS DINAS =================
+// ================= 2. MASTER WILAYAH (KABUPATEN & KECAMATAN) =================
+model Regency {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(50) // e.g. "KAPUAS", "PLK", "PULPIS"
+  name        String   @db.VarChar(150) // e.g. "Kabupaten Kapuas", "Kota Palangka Raya"
+  type        String   @default("Kabupaten") @db.VarChar(50) // "Kabupaten" / "Kota"
+  lat         Float    @default(-2.3333)
+  lng         Float    @default(114.6167)
+  totalAreaHa String?  @map("total_area_ha") @db.VarChar(50)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  districts    District[]
+  devices      Device[]
+  farmerGroups FarmerGroup[]
+  users        User[]
+
+  @@map("regencies")
+}
+
+model District {
+  id        Int      @id @default(autoincrement())
+  regencyId Int      @map("regency_id")
+  code      String?  @db.VarChar(50)
+  name      String   @db.VarChar(150) // e.g. "Dadahup", "Basarang"
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  regency Regency  @relation(fields: [regencyId], references: [id], onDelete: Cascade)
+  devices Device[]
+
+  @@map("districts")
+}
+
+// ================= 3. MASTER KATEGORI KOMODITAS =================
+model CommodityCategory {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(50) // e.g. "PANGAN", "HORTI", "PERKEBUNAN", "PALAWIJA", "BIOFARMAKA"
+  name        String   @db.VarChar(150) // e.g. "Tanaman Pangan", "Hortikultura", "Perkebunan Rakyat"
+  description String?  @db.Text
+  icon        String?  @default("fa-seedling") @db.VarChar(50)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  commodities Commodity[]
+
+  @@map("commodity_categories")
+}
+
+// ================= 4. MASTER KOMODITAS PERTANIAN =================
+model Commodity {
+  id               Int      @id @default(autoincrement())
+  code             String   @unique @db.VarChar(50) // e.g. "PADI-INPARI", "CABAI-RAWIT"
+  name             String   @db.VarChar(150) // e.g. "Padi Inpari", "Cabai Rawit Merah"
+  category         String   @default("Tanaman Pangan") @db.VarChar(100) // Display / Fallback
+  categoryId       Int?     @map("category_id")
+  minMoistureIdeal Float    @default(40.0) @map("min_moisture_ideal") // % Min
+  maxMoistureIdeal Float    @default(70.0) @map("max_moisture_ideal") // % Max
+  maxTempIdeal     Float    @default(33.0) @map("max_temp_ideal") // °C Max
+  idealEcNutrient  Float    @default(1.8) @map("ideal_ec_nutrient") // mS/cm
+  icon             String?  @default("fa-seedling") @db.VarChar(50)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  categoryRel CommodityCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  devices     Device[]
+
+  @@map("commodities")
+}
+
+// ================= 5. MASTER KELOMPOK TANI (POKTAN) =================
+model FarmerGroup {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(150) // e.g. "Kelompok Tani Harapan Maju"
+  leaderName   String   @map("leader_name") @db.VarChar(150)
+  phone        String?  @db.VarChar(30) // WhatsApp Contact
+  kabupaten    String   @db.VarChar(100)
+  kecamatan    String?  @db.VarChar(100)
+  totalMembers Int      @default(15) @map("total_members")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  regencyId Int?     @map("regency_id")
+  regency   Regency? @relation(fields: [regencyId], references: [id], onDelete: SetNull)
+
+  devices Device[]
+
+  @@map("farmer_groups")
+}
+
+// ================= 6. PROGRAM STRATEGIS DINAS =================
 model StrategicProgram {
   id              Int      @id @default(autoincrement())
   code            String   @unique @db.VarChar(50) // e.g. "PRG-2026-FE"
@@ -50,7 +143,7 @@ model StrategicProgram {
   @@map("strategic_programs")
 }
 
-// ================= 3. MASTER PERANGKAT IOT =================
+// ================= 7. MASTER PERANGKAT IOT =================
 enum DeviceStatus {
   normal
   warning
@@ -76,6 +169,16 @@ model Device {
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
+  // Relasi Master Data
+  regencyId     Int?         @map("regency_id")
+  regency       Regency?     @relation(fields: [regencyId], references: [id], onDelete: SetNull)
+  districtId    Int?         @map("district_id")
+  district      District?    @relation(fields: [districtId], references: [id], onDelete: SetNull)
+  commodityId   Int?         @map("commodity_id")
+  commodity     Commodity?   @relation(fields: [commodityId], references: [id], onDelete: SetNull)
+  farmerGroupId Int?         @map("farmer_group_id")
+  farmerGroup   FarmerGroup? @relation(fields: [farmerGroupId], references: [id], onDelete: SetNull)
+
   // Relasi Program
   programId Int?              @map("program_id")
   program   StrategicProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
@@ -91,7 +194,7 @@ model Device {
   @@map("devices")
 }
 
-// ================= 4. TIME-SERIES TELEMETRI SENSOR =================
+// ================= 8. TIME-SERIES TELEMETRI SENSOR =================
 model TelemetryLog {
   id             BigInt   @id @default(autoincrement())
   deviceId       Int      @map("device_id")
@@ -115,7 +218,7 @@ model TelemetryLog {
   @@map("telemetry_logs")
 }
 
-// ================= 5. PUSAT PERINGATAN & INSIDEN =================
+// ================= 9. PUSAT PERINGATAN & INSIDEN =================
 enum AlertSeverity {
   critical
   warning
@@ -155,7 +258,7 @@ model AlertIncident {
   @@map("alert_incidents")
 }
 
-// ================= 6. LAPORAN TINDAK LANJUT PPL =================
+// ================= 10. LAPORAN TINDAK LANJUT PPL =================
 model FieldActionReport {
   id           Int            @id @default(autoincrement())
   alertId      Int?           @map("alert_id")
@@ -181,7 +284,7 @@ model FieldActionReport {
   @@map("field_action_reports")
 }
 
-// ================= 7. REPOSITORI FIRMWARE OTA =================
+// ================= 11. REPOSITORI FIRMWARE OTA =================
 model FirmwarePackage {
   id           Int      @id @default(autoincrement())
   filename     String   @unique @db.VarChar(255)
@@ -198,7 +301,7 @@ model FirmwarePackage {
   @@map("firmware_packages")
 }
 
-// ================= 8. LOG DEPLOYMENT OTA =================
+// ================= 12. LOG DEPLOYMENT OTA =================
 enum OtaExecutionStatus {
   COMMAND_SENT
   DOWNLOADING

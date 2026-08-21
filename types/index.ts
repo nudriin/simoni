@@ -1,3 +1,57 @@
+// ================= MASTER DATA TYPES =================
+export interface District {
+  id: number;
+  regency_id: number;
+  name: string;
+  code?: string | null;
+}
+
+export interface Regency {
+  id: number;
+  code: string;
+  name: string;
+  type: string;
+  lat: number;
+  lng: number;
+  total_area_ha?: string | null;
+  districts?: District[];
+  device_count?: number;
+}
+
+export interface CommodityCategory {
+  id: number;
+  code: string;
+  name: string;
+  description?: string | null;
+  icon?: string | null;
+  commodity_count?: number;
+}
+
+export interface Commodity {
+  id: number;
+  code: string;
+  name: string;
+  category: string;
+  category_id?: number | null;
+  min_moisture_ideal: number;
+  max_moisture_ideal: number;
+  max_temp_ideal: number;
+  ideal_ec_nutrient: number;
+  icon?: string | null;
+  device_count?: number;
+}
+
+export interface FarmerGroup {
+  id: number;
+  name: string;
+  leader_name: string;
+  phone?: string | null;
+  kabupaten: string;
+  kecamatan?: string | null;
+  total_members: number;
+  device_count?: number;
+}
+
 // ================= DEVICE & TELEMETRY TYPES =================
 export type DeviceStatus = 'normal' | 'warning' | 'critical' | 'offline';
 
@@ -27,6 +81,10 @@ export interface Device {
   distance_cm?: number;
   ip?: string;
   free_heap?: number;
+  regency_id?: number | null;
+  district_id?: number | null;
+  commodity_id?: number | null;
+  farmer_group_id?: number | null;
 }
 
 export interface TelemetryPayload {

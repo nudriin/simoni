@@ -63,9 +63,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile })
       ],
     },
     {
+      category: 'Master Data & Referensi',
+      items: [
+        {
+          href: '/master-data',
+          label: 'Master Data Terpadu',
+          icon: 'fa-solid fa-database text-emerald-400',
+        },
+        { href: '/programs', label: 'Program Bantuan', icon: 'fa-solid fa-hand-holding-hand' },
+      ],
+    },
+    {
       category: 'Integrasi & Pengaturan',
       items: [
-        { href: '/programs', label: 'Program Bantuan', icon: 'fa-solid fa-hand-holding-hand' },
         { href: '/simulator', label: 'Simulator Ingest API IoT', icon: 'fa-solid fa-terminal text-indigo-400' },
         { href: '/reports', label: 'Laporan Operasional', icon: 'fa-solid fa-file-pdf' },
         { href: '/ota', label: 'Manajemen OTA Firmware', icon: 'fa-solid fa-cloud-arrow-up text-cyan-400' },
