@@ -5,75 +5,121 @@ import { useFarmStore } from '@/lib/store/useFarmStore';
 import { FirmwarePackage } from '@/types';
 
 export const FirmwareHistoryTable: React.FC = () => {
-  const { firmwareHistory, setFirmwareHistory, serverIp, serverPort, devices, addConsoleLog, updateOtaStatus } =
-    useFarmStore();
+  const {
+    firmwareHistory,
+    setFirmwareHistory,
+    serverIp,
+    serverPort,
+    devices,
+    addConsoleLog,
+    updateOtaStatus,
+    showAlertModal,
+    showToast,
+  } = useFarmStore();
 
   const handleDeploy = async (pkg: FirmwarePackage) => {
     const targetDevCode = devices[0]?.device_code || 'DV-001';
-    if (!confirm(`Deploy firmware "${pkg.filename}" (v${pkg.version}) ke perangkat ${targetDevCode} via MQTT?`)) {
-      return;
-    }
 
-    addConsoleLog('MQTT', `Memulai deploy firmware ${pkg.filename} (v${pkg.version}) ke ${targetDevCode}...`);
-    updateOtaStatus({
-      status: 'COMMAND_SENT',
-      progress: 15,
-      message: `Mengirim perintah OTA untuk target v${pkg.version}...`,
-      version: pkg.version,
+    showAlertModal({
+      type: 'info',
+      title: 'Konfirmasi Flash OTA',
+      subtitle: `Target: ${targetDevCode} (v${pkg.version})`,
+      badge: 'MQTT Pipeline',
+      message: `Apakah Anda yakin ingin memicu pembaruan OTA untuk berkas "${pkg.filename}" ke perangkat ${targetDevCode}?`,
+      details: [
+        { label: 'File Binary', value: pkg.filename, color: 'cyan' },
+        { label: 'Versi Target', value: `v${pkg.version}`, color: 'emerald' },
+        { label: 'Ukuran Berkas', value: `${(pkg.size / 1024).toFixed(1)} KB`, color: 'slate' },
+        { label: 'Target Host', value: `${serverIp}:${serverPort}`, color: 'slate' },
+      ],
+      primaryAction: {
+        label: 'Mulai Flash OTA Sekarang',
+        onClick: async () => {
+          addConsoleLog('MQTT', `Memulai deploy firmware ${pkg.filename} (v${pkg.version}) ke ${targetDevCode}...`);
+          updateOtaStatus({
+            status: 'COMMAND_SENT',
+            progress: 15,
+            message: `Mengirim perintah OTA untuk target v${pkg.version}...`,
+            version: pkg.version,
+          });
+
+          try {
+            const res = await fetch('/api/ota/deploy', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                filename: pkg.filename,
+                version: pkg.version,
+                device_code: targetDevCode,
+                server_host: `${serverIp}:${serverPort}`,
+              }),
+            });
+
+            const data = await res.json();
+            if (data.success) {
+              addConsoleLog(
+                'SUCCESS',
+                `Perintah OTA berhasil dipublikasikan ke topik ${data.target_topic || `simoni/${targetDevCode}/ota/command`}! URL: ${data.firmware_url}`
+              );
+              updateOtaStatus({
+                status: 'DOWNLOADING',
+                progress: 30,
+                message: `ESP32 (${targetDevCode}) mulai mengunduh firmware via HTTP...`,
+              });
+              showToast('Perintah Terkirim', `Sinyal OTA dipublikasikan ke ${targetDevCode}`, 'success');
+            } else {
+              throw new Error(data.message || 'Gagal mengirim perintah');
+            }
+          } catch (err: any) {
+            addConsoleLog('ERROR', `Deploy Gagal: ${err.message}`);
+            updateOtaStatus({ status: 'FAILED', progress: 0, message: err.message });
+            showAlertModal({
+              type: 'error',
+              title: 'Gagal Memulai Flash OTA',
+              message: err.message || 'Terjadi kesalahan saat mempublikasikan ke MQTT.',
+            });
+          }
+        },
+      },
+      secondaryAction: {
+        label: 'Batal',
+      },
     });
-
-    try {
-      const res = await fetch('/api/ota/deploy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          filename: pkg.filename,
-          version: pkg.version,
-          device_code: targetDevCode,
-          server_host: `${serverIp}:${serverPort}`,
-        }),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        addConsoleLog('SUCCESS', `Perintah OTA berhasil dipublikasikan ke topik ${data.target_topic || `simoni/${targetDevCode}/ota/command`}! URL: ${data.firmware_url}`);
-        updateOtaStatus({
-          status: 'DOWNLOADING',
-          progress: 30,
-          message: `ESP32 (${targetDevCode}) mulai mengunduh firmware via HTTP...`,
-        });
-      } else {
-        throw new Error(data.message || 'Gagal mengirim perintah');
-      }
-    } catch (err: any) {
-      addConsoleLog('ERROR', `Deploy Gagal: ${err.message}`);
-      updateOtaStatus({ status: 'FAILED', progress: 0, message: err.message });
-      alert(`Gagal deploy OTA: ${err.message}`);
-    }
   };
 
   const handleDelete = async (filename: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus berkas "${filename}" dari server?`)) {
-      return;
-    }
+    showAlertModal({
+      type: 'warning',
+      title: 'Hapus Paket Firmware?',
+      subtitle: `Berkas: ${filename}`,
+      message: 'Berkas binary fisik dan riwayat pada database MySQL akan dihapus secara permanen.',
+      primaryAction: {
+        label: 'Ya, Hapus Berkas',
+        onClick: async () => {
+          try {
+            const res = await fetch('/api/ota/delete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename }),
+            });
 
-    try {
-      const res = await fetch('/api/ota/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename }),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        addConsoleLog('INFO', `Berkas ${filename} berhasil dihapus dari server.`);
-        setFirmwareHistory(data.history);
-      } else {
-        alert(`Gagal menghapus berkas: ${data.message}`);
-      }
-    } catch (err: any) {
-      alert(`Error saat menghapus: ${err.message}`);
-    }
+            const data = await res.json();
+            if (data.success) {
+              addConsoleLog('INFO', `Berkas ${filename} berhasil dihapus dari server.`);
+              setFirmwareHistory(data.history);
+              showToast('Berkas Dihapus', `${filename} berhasil dihapus dari server.`, 'info');
+            } else {
+              showToast('Gagal Menghapus', data.message || 'Terjadi kesalahan.', 'error');
+            }
+          } catch (err: any) {
+            showToast('Error', err.message || 'Gagal menghapus berkas.', 'error');
+          }
+        },
+      },
+      secondaryAction: {
+        label: 'Batal',
+      },
+    });
   };
 
   return (
@@ -112,7 +158,7 @@ export const FirmwareHistoryTable: React.FC = () => {
             ) : (
               firmwareHistory.map((item) => {
                 const sizeKb = (item.size / 1024).toFixed(1);
-                const timeStr = new Date(item.uploaded_at).toLocaleString('id-ID');
+                const timeStr = item.uploaded_at;
 
                 return (
                   <tr key={item.id} className="hover:bg-slate-50 transition">

@@ -6,7 +6,7 @@ import { useFarmStore } from '@/lib/store/useFarmStore';
 
 export default function FieldActionPage() {
   const router = useRouter();
-  const { alerts, devices, fieldActionLogs, addFieldActionLog, updateAlertStatus } = useFarmStore();
+  const { alerts, devices, fieldActionLogs, addFieldActionLog, updateAlertStatus, showAlertModal } = useFarmStore();
 
   const [selectedAlertId, setSelectedAlertId] = useState<string>('');
   const [officerName, setOfficerName] = useState('Budi Santoso, S.TP (PPL Kab. Kapuas)');
@@ -48,16 +48,25 @@ export default function FieldActionPage() {
       status: targetStatus,
     });
 
-    alert(
-      `✅ LAPORAN TINDAK LANJUT BERHASIL DISIMPAN!\n\n` +
-        `Petugas: ${officerName}\n` +
-        `Perangkat: ${devCode}\n` +
-        `Status Diperbarui: ${targetStatus.toUpperCase()}\n\n` +
-        `Data telah masuk ke buku log dinas.`
-    );
+      showAlertModal({
+        type: 'success',
+        title: 'Laporan Lapangan Tersimpan',
+        subtitle: 'Buku Log Resmi Petugas PPL Dinas TPHP',
+        badge: devCode,
+        message: 'Laporan tindakan korektif fisik telah berhasil diverifikasi dan disimpan ke database MySQL.',
+        details: [
+          { label: 'Petugas Penanggung Jawab', value: officerName, color: 'emerald' },
+          { label: 'Perangkat Sasaran', value: devCode, color: 'cyan' },
+          { label: 'Status Penanganan', value: targetStatus.toUpperCase(), color: 'emerald' },
+          { label: 'Catatan Tindakan', value: actionNote || 'Tindakan selesai.', color: 'slate' },
+        ],
+        primaryAction: {
+          label: 'Kembali ke Pusat Alarm',
+          onClick: () => router.push('/alerts'),
+        },
+      });
 
-    setActionNote('');
-    router.push('/alerts');
+      setActionNote('');
   };
 
   return (

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { deleteFirmwarePackage, getFirmwareList } from '@/lib/storage/firmwareStorage';
+import { deleteFirmwarePackageAsync, getFirmwareListAsync } from '@/lib/storage/firmwareStorage';
 
 export const runtime = 'nodejs';
 
@@ -15,13 +15,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const deleted = deleteFirmwarePackage(filename);
-    const updatedHistory = getFirmwareList();
+    const deleted = await deleteFirmwarePackageAsync(filename);
+    const updatedHistory = await getFirmwareListAsync();
 
     if (deleted) {
       return NextResponse.json({
         success: true,
-        message: `Berkas firmware ${filename} berhasil dihapus dari server`,
+        message: `Berkas firmware ${filename} berhasil dihapus dari server dan database MySQL`,
         history: updatedHistory,
       });
     } else {

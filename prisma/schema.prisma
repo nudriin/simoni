@@ -1,0 +1,227 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ================= 1. PENGGUNA & RBAC =================
+enum UserRole {
+  super_admin
+  admin_dinas
+  petugas
+  pimpinan
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique @db.VarChar(50)
+  name         String   @db.VarChar(100)
+  email        String?  @unique @db.VarChar(100)
+  passwordHash String?  @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(admin_dinas)
+  kabupaten    String?  @db.VarChar(100)
+  phone        String?  @db.VarChar(30)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  fieldReports FieldActionReport[]
+  alerts       AlertIncident[]
+
+  @@map("users")
+}
+
+// ================= 2. PROGRAM STRATEGIS DINAS =================
+model StrategicProgram {
+  id              Int      @id @default(autoincrement())
+  code            String   @unique @db.VarChar(50) // e.g. "PRG-2026-FE"
+  name            String   @db.VarChar(150)
+  description     String?  @db.Text
+  targetHa        String?  @map("target_ha") @db.VarChar(50)
+  budgetAllocated String?  @map("budget_allocated") @db.VarChar(100)
+  progressPct     Float?   @default(0) @map("progress_pct")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  devices Device[]
+
+  @@map("strategic_programs")
+}
+
+// ================= 3. MASTER PERANGKAT IOT =================
+enum DeviceStatus {
+  normal
+  warning
+  critical
+  offline
+}
+
+model Device {
+  id              Int          @id @default(autoincrement())
+  deviceCode      String       @unique @map("device_code") @db.VarChar(50) // e.g. "DV-001"
+  farmName        String       @map("farm_name") @db.VarChar(150)
+  owner           String       @db.VarChar(150)
+  kabupaten       String       @db.VarChar(100)
+  kecamatan       String       @db.VarChar(100)
+  crop            String       @db.VarChar(100)
+  lat             Float        @default(-2.3333)
+  lng             Float        @default(114.6167)
+  status          DeviceStatus @default(offline)
+  firmwareVersion String?      @default("1.0.1") @map("firmware_version") @db.VarChar(50)
+  ipAddress       String?      @map("ip_address") @db.VarChar(50)
+  freeHeap        Int?         @map("free_heap")
+  lastSeen        DateTime?    @map("last_seen")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  // Relasi Program
+  programId Int?              @map("program_id")
+  program   StrategicProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  // Relasi Data Operasional
+  telemetries    TelemetryLog[]
+  alerts         AlertIncident[]
+  fieldActions   FieldActionReport[]
+  otaDeployments OtaDeploymentLog[]
+
+  @@index([kabupaten])
+  @@index([status])
+  @@map("devices")
+}
+
+// ================= 4. TIME-SERIES TELEMETRI SENSOR =================
+model TelemetryLog {
+  id             BigInt   @id @default(autoincrement())
+  deviceId       Int      @map("device_id")
+  deviceCode     String   @map("device_code") @db.VarChar(50)
+  soilMoisture   Float?   @map("soil_moisture") // %
+  soilTemp       Float?   @map("soil_temp") // °C DS18B20
+  airTemp        Float?   @map("air_temp") // °C DHT11
+  airHumidity    Float?   @map("air_humidity") // % DHT11
+  nutrientEc     Float?   @map("nutrient_ec") // mS/cm
+  batteryPct     Float?   @map("battery_pct") // 0-100%
+  batteryVoltage Float?   @map("battery_voltage") // 6.4V - 8.4V
+  signalDbm      Int?     @map("signal_dbm") // RSSI dBm
+  rawAdc         Int?     @map("raw_adc") // ADC 0-4095
+  distanceCm     Float?   @map("distance_cm") // Ultrasonik
+  recordedAt     DateTime @default(now()) @map("recorded_at")
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceCode, recordedAt])
+  @@index([recordedAt])
+  @@map("telemetry_logs")
+}
+
+// ================= 5. PUSAT PERINGATAN & INSIDEN =================
+enum AlertSeverity {
+  critical
+  warning
+  info
+}
+
+enum IncidentStatus {
+  new
+  acknowledged
+  in_progress
+  resolved
+}
+
+model AlertIncident {
+  id              Int            @id @default(autoincrement())
+  deviceId        Int?           @map("device_id")
+  deviceCode      String         @map("device_code") @db.VarChar(50)
+  farmName        String         @map("farm_name") @db.VarChar(150)
+  kabupaten       String         @db.VarChar(100)
+  type            String         @db.VarChar(100) // e.g. "Peringatan Kelembaban Rendah"
+  severity        AlertSeverity  @default(warning)
+  status          IncidentStatus @default(new)
+  message         String         @db.Text
+  assignedTo      String?        @map("assigned_to") @db.VarChar(150)
+  resolutionNotes String?        @map("resolution_notes") @db.Text
+  triggeredAt     DateTime       @default(now()) @map("triggered_at")
+  resolvedAt      DateTime?      @map("resolved_at")
+
+  userId Int?  @map("user_id")
+  user   User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  device       Device?             @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  fieldActions FieldActionReport[]
+
+  @@index([deviceCode, status])
+  @@index([status])
+  @@map("alert_incidents")
+}
+
+// ================= 6. LAPORAN TINDAK LANJUT PPL =================
+model FieldActionReport {
+  id           Int            @id @default(autoincrement())
+  alertId      Int?           @map("alert_id")
+  deviceId     Int?           @map("device_id")
+  deviceCode   String         @map("device_code") @db.VarChar(50)
+  officerName  String         @map("officer_name") @db.VarChar(150)
+  actionDate   DateTime       @default(now()) @map("action_date")
+  irigasi      Boolean        @default(false)
+  sensorClean  Boolean        @default(false) @map("sensor_clean")
+  pemupukan    Boolean        @default(false)
+  batteryCheck Boolean        @default(false) @map("battery_check")
+  notes        String         @db.Text
+  photoUrl     String?        @map("photo_url") @db.VarChar(255)
+  status       IncidentStatus @default(resolved)
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  userId Int?  @map("user_id")
+  user   User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  alert  AlertIncident? @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  device Device?        @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@map("field_action_reports")
+}
+
+// ================= 7. REPOSITORI FIRMWARE OTA =================
+model FirmwarePackage {
+  id           Int      @id @default(autoincrement())
+  filename     String   @unique @db.VarChar(255)
+  originalName String   @map("original_name") @db.VarChar(255)
+  version      String   @db.VarChar(50)
+  description  String?  @db.Text
+  sizeBytes    Int      @map("size_bytes")
+  downloadUrl  String   @map("download_url") @db.VarChar(255)
+  checksumMd5  String?  @map("checksum_md5") @db.VarChar(64)
+  uploadedAt   DateTime @default(now()) @map("uploaded_at")
+
+  deployments OtaDeploymentLog[]
+
+  @@map("firmware_packages")
+}
+
+// ================= 8. LOG DEPLOYMENT OTA =================
+enum OtaExecutionStatus {
+  COMMAND_SENT
+  DOWNLOADING
+  FLASHING
+  SUCCESS
+  FAILED
+}
+
+model OtaDeploymentLog {
+  id            Int                @id @default(autoincrement())
+  firmwareId    Int?               @map("firmware_id")
+  deviceId      Int?               @map("device_id")
+  deviceCode    String             @map("device_code") @db.VarChar(50)
+  targetVersion String             @map("target_version") @db.VarChar(50)
+  status        OtaExecutionStatus @default(COMMAND_SENT)
+  progress      Int                @default(0)
+  statusMessage String?            @map("status_message") @db.VarChar(255)
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+
+  firmware FirmwarePackage? @relation(fields: [firmwareId], references: [id], onDelete: SetNull)
+  device   Device?          @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([deviceCode])
+  @@map("ota_deployment_logs")
+}

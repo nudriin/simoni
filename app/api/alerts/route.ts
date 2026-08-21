@@ -1,26 +1,59 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { INITIAL_ALERTS } from '@/lib/constants/mockData';
-import { AlertItem } from '@/types';
+import prisma from '@/lib/db/prisma';
 
-// In-memory alert store for server session
-let alertsStore: AlertItem[] = [...INITIAL_ALERTS];
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const status = searchParams.get('status');
+  try {
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get('status');
 
-  let filtered = alertsStore;
-  if (status && status !== 'all') {
-    filtered = alertsStore.filter((a) => a.status === status);
+    const whereClause: any = {};
+    if (status && status !== 'all') {
+      whereClause.status = status;
+    }
+
+    const alerts = await prisma.alertIncident.findMany({
+      where: whereClause,
+      orderBy: { triggeredAt: 'desc' },
+      include: {
+        device: true,
+      },
+    });
+
+    const total = await prisma.alertIncident.count();
+    const newCount = await prisma.alertIncident.count({ where: { status: 'new' } });
+    const activeCount = await prisma.alertIncident.count({ where: { status: { not: 'resolved' } } });
+
+    const formattedAlerts = alerts.map((a) => ({
+      id: a.id,
+      device_code: a.deviceCode,
+      farm_name: a.farmName,
+      kabupaten: a.kabupaten,
+      type: a.type,
+      severity: a.severity,
+      status: a.status,
+      message: a.message,
+      triggered_at: a.triggeredAt.toLocaleString('id-ID'),
+      assigned_to: a.assignedTo || 'Petugas PPL Lapangan',
+      resolution_notes: a.resolutionNotes,
+    }));
+
+    return NextResponse.json({
+      success: true,
+      alerts: formattedAlerts,
+      total,
+      new_count: newCount,
+      active_count: activeCount,
+    });
+  } catch (error: any) {
+    console.error('[API Alerts GET Error]:', error);
+    return NextResponse.json(
+      { success: false, message: error.message || 'Gagal mengambil data alarm' },
+      { status: 500 }
+    );
   }
-
-  return NextResponse.json({
-    success: true,
-    alerts: filtered,
-    total: alertsStore.length,
-    new_count: alertsStore.filter((a) => a.status === 'new').length,
-    active_count: alertsStore.filter((a) => a.status !== 'resolved').length,
-  });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -28,24 +61,35 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const { id, status, resolution_notes, assigned_to } = body;
 
-    const alertIndex = alertsStore.findIndex((a) => a.id === id);
-    if (alertIndex === -1) {
-      return NextResponse.json({ success: false, message: 'Tiket alert tidak ditemukan' }, { status: 404 });
-    }
-
-    alertsStore[alertIndex] = {
-      ...alertsStore[alertIndex],
-      ...(status && { status }),
-      ...(resolution_notes && { resolution_notes }),
-      ...(assigned_to && { assigned_to }),
-    };
+    const updated = await prisma.alertIncident.update({
+      where: { id: Number(id) },
+      data: {
+        ...(status && { status }),
+        ...(resolution_notes && { resolution_notes }),
+        ...(assigned_to && { assigned_to }),
+        ...(status === 'resolved' ? { resolvedAt: new Date() } : {}),
+      },
+    });
 
     return NextResponse.json({
       success: true,
-      message: 'Status tiket insiden berhasil diperbarui',
-      alert: alertsStore[alertIndex],
+      message: 'Status tiket insiden berhasil diperbarui di MySQL',
+      alert: {
+        id: updated.id,
+        device_code: updated.deviceCode,
+        farm_name: updated.farmName,
+        kabupaten: updated.kabupaten,
+        type: updated.type,
+        severity: updated.severity,
+        status: updated.status,
+        message: updated.message,
+        triggered_at: updated.triggeredAt.toLocaleString('id-ID'),
+        assigned_to: updated.assignedTo,
+        resolution_notes: updated.resolutionNotes,
+      },
     });
   } catch (error: any) {
+    console.error('[API Alerts PATCH Error]:', error);
     return NextResponse.json(
       { success: false, message: error.message || 'Gagal memperbarui tiket' },
       { status: 500 }

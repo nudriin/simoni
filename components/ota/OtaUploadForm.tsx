@@ -8,8 +8,17 @@ interface OtaUploadFormProps {
 }
 
 export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested }) => {
-  const { serverIp, serverPort, allIps, devices, addConsoleLog, updateOtaStatus, setFirmwareHistory } =
-    useFarmStore();
+  const {
+    serverIp,
+    serverPort,
+    allIps,
+    devices,
+    addConsoleLog,
+    updateOtaStatus,
+    setFirmwareHistory,
+    showAlertModal,
+    showToast,
+  } = useFarmStore();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [targetVersion, setTargetVersion] = useState('1.0.1');
@@ -31,20 +40,30 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
     if (!file) return;
 
     if (!file.name.endsWith('.bin')) {
-      alert('Harap pilih berkas biner berekstensi .bin hasil kompilasi Arduino IDE / PlatformIO');
+      showAlertModal({
+        type: 'warning',
+        title: 'Format Berkas Tidak Sesuai',
+        subtitle: 'Hanya Mendukung Format Biner (.bin)',
+        message: 'Harap pilih berkas biner berekstensi .bin hasil kompilasi Arduino IDE / PlatformIO.',
+      });
       return;
     }
 
     setSelectedFile(file);
     const sizeKb = (file.size / 1024).toFixed(1);
     addConsoleLog('FILE', `Berkas lokal dipilih: ${file.name} (${sizeKb} KB)`);
+    showToast('Berkas Dipilih', `${file.name} (${sizeKb} KB) siap diunggah.`, 'info');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!selectedFile) {
-      alert('Harap pilih berkas binary firmware (.bin) terlebih dahulu!');
+      showAlertModal({
+        type: 'warning',
+        title: 'Berkas Firmware Kosong',
+        message: 'Harap pilih berkas binary firmware (.bin) terlebih dahulu sebelum mengirim!',
+      });
       return;
     }
 
@@ -106,13 +125,20 @@ export const OtaUploadForm: React.FC<OtaUploadFormProps> = ({ onDeployRequested 
           progress: 30,
           message: `ESP32 (${targetDevice}) menerima perintah & mulai mengunduh binary...`,
         });
+
+        showToast('Deployment Dimulai', `Sinyal OTA v${targetVersion} terkirim ke ${targetDevice}`, 'success');
       } else {
         throw new Error(deployData.message || 'Gagal mengirim sinyal MQTT.');
       }
     } catch (err: any) {
       addConsoleLog('ERROR', `Error OTA: ${err.message}`);
       updateOtaStatus({ status: 'FAILED', progress: 0, message: err.message });
-      alert(`Gagal memproses OTA: ${err.message}`);
+      showAlertModal({
+        type: 'error',
+        title: 'Deployment OTA Gagal',
+        subtitle: 'Terjadi Kesalahan pada Server / Jaringan',
+        message: err.message || 'Gagal memproses deployment OTA.',
+      });
     } finally {
       setIsSubmitting(false);
     }

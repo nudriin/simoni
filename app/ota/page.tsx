@@ -16,6 +16,8 @@ export default function OtaPage() {
     addConsoleLog,
     setFirmwareHistory,
     setNetworkInfo,
+    showAlertModal,
+    showToast,
   } = useFarmStore();
 
   const activeDevice = devices[0];
@@ -34,9 +36,10 @@ export default function OtaPage() {
         if (data.device_info) updateDeviceInfo(data.device_info);
         if (data.latest_ota_status) updateOtaStatus(data.latest_ota_status);
         addConsoleLog('INFO', 'Status OTA & Repositori firmware berhasil diperbarui.');
+        showToast('Status Diperbarui', 'Informasi OTA & repositori firmware tersinkron.', 'info');
       }
     } catch (err: any) {
-      alert(`Gagal mengambil status: ${err.message}`);
+      showToast('Gagal Refresh', err.message || 'Tidak dapat mengambil status OTA.', 'error');
     }
   };
 
@@ -91,12 +94,23 @@ export default function OtaPage() {
                 firmware_version: '1.0.2 (Baru)',
               });
               addConsoleLog('SUCCESS', `🎉 ESP32 (${devCode}) kembali online dengan Firmware v1.0.2!`);
-              alert(
-                '🎉 [SIMULASI OTA SELESAI]\n\n' +
-                  'Seluruh tahapan pipeline OTA:\n' +
-                  '1. Upload -> 2. Sinyal MQTT -> 3. HTTP Stream -> 4. Flash Memori -> 5. Reboot & Online\n\n' +
-                  'Telah teruji dan berjalan 100% sempurna!'
-              );
+
+              showAlertModal({
+                type: 'success',
+                title: 'Simulasi Pipeline OTA Selesai',
+                subtitle: '5 Tahapan Deployment Teruji 100%',
+                badge: 'v1.0.2 Aktif',
+                message: 'Seluruh rantai transmisi OTA (Upload Binary -> MQTT Trigger -> HTTP Stream -> Flashing Flash Memory -> Auto-Reboot) berjalan mulus tanpa kendala.',
+                details: [
+                  { label: 'Perangkat', value: devCode, color: 'cyan' },
+                  { label: 'Versi Baru', value: 'v1.0.2 (Aktif)', color: 'emerald' },
+                  { label: 'Integrity MD5', value: 'Verified OK', color: 'emerald' },
+                  { label: 'Status Hardware', value: 'Online & Polling', color: 'emerald' },
+                ],
+                primaryAction: {
+                  label: 'Selesai & Tutup',
+                },
+              });
             }, 1200);
           }
         }, 500);

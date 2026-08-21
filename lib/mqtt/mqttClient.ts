@@ -7,6 +7,7 @@ import {
   OtaCommandPayload,
 } from './mqttTopics';
 import { parseTelemetryPayload, NormalizedTelemetry } from './telemetryParser';
+import { recordTelemetry } from '@/lib/db/telemetryService';
 
 class MqttBridgeEmitter extends EventEmitter {}
 
@@ -132,6 +133,9 @@ export function getMqttClient(): MqttClient {
         };
         latestReadings.set(normalized.device_code, { ...existing, ...normalized });
 
+        // Save device info to MySQL
+        recordTelemetry(normalized).catch((err) => console.warn('[DB Ingest Error]:', err));
+
         mqttEmitter.emit('device_info', { device_code: deviceCodeFromTopic, ...rawJson });
         return;
       }
@@ -146,6 +150,9 @@ export function getMqttClient(): MqttClient {
           timestamp: new Date().toISOString(),
         };
         latestReadings.set(normalized.device_code, { ...existing, ...normalized });
+
+        // Save telemetry log and auto-update alerts in MySQL
+        recordTelemetry(normalized).catch((err) => console.warn('[DB Ingest Error]:', err));
 
         mqttEmitter.emit('sensor_data', normalized);
       }
@@ -198,6 +205,10 @@ export function broadcastLocalEvent(type: string, data: any) {
       timestamp: new Date().toISOString(),
     };
     latestReadings.set(normalized.device_code, { ...existing, ...normalized });
+
+    // Save to database
+    recordTelemetry(normalized).catch((err) => console.warn('[DB Ingest Error]:', err));
+
     mqttEmitter.emit(type, normalized);
   } else {
     mqttEmitter.emit(type, data);

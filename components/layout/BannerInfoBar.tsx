@@ -11,7 +11,7 @@ export const BannerInfoBar: React.FC = () => {
   const [espMessage, setEspMessage] = useState('Standby');
   const pollingTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const { devices, updateSensorData, addConsoleLog } = useFarmStore();
+  const { devices, updateSensorData, addConsoleLog, showAlertModal } = useFarmStore();
   const onlineCount = devices.filter((d) => d.status !== 'offline').length;
 
   const sanitizeEspUrl = (input: string) => {
@@ -61,14 +61,27 @@ export const BannerInfoBar: React.FC = () => {
       .catch((err) => {
         if (isInitial) {
           stopEspPolling();
-          alert(
-            `⚠️ GAGAL KONEKSI KE ESP DI: ${baseUrl}\n\n` +
-              `Error: ${err.message}\n\n` +
-              `Langkah Pengecekan:\n` +
-              `1. Pastikan IP ESP (${baseUrl}) dapat di-ping dari PC ini.\n` +
-              `2. Pastikan PC dan ESP terhubung ke Wi-Fi yang sama.\n` +
-              `3. Gunakan fitur Simulasi Ingest (/simulator) jika tidak ada hardware fisik.`
-          );
+          showAlertModal({
+            type: 'warning',
+            title: 'Gagal Koneksi ke Hardware ESP',
+            subtitle: `Target Host: ${baseUrl}`,
+            message: `Tidak dapat menghubungi endpoint ${endpoint}. Error: ${err.message}`,
+            details: [
+              { label: 'Target URL', value: baseUrl, color: 'amber' },
+              { label: 'Status Jaringan', value: 'Connection Refused / Unreachable', color: 'red' },
+              { label: 'Solusi 1', value: 'Pastikan PC & ESP di Wi-Fi sama', color: 'slate' },
+              { label: 'Solusi 2', value: 'Gunakan Test Ingest IoT Simulator', color: 'cyan' },
+            ],
+            primaryAction: {
+              label: 'Buka Simulator Ingest',
+              onClick: () => {
+                window.location.href = '/simulator';
+              },
+            },
+            secondaryAction: {
+              label: 'Tutup',
+            },
+          });
         } else {
           setEspStatus('error');
           setEspMessage('Koneksi Terputus...');
@@ -117,17 +130,34 @@ export const BannerInfoBar: React.FC = () => {
     fetch(endpoint, { mode: 'cors', cache: 'no-store' })
       .then((res) => res.json().then((json) => ({ status: res.status, json, latency: Math.round(performance.now() - startTime) })))
       .then((resData) => {
-        alert(
-          `✅ DIAGNOSA BERHASIL (HTTP ${resData.status})!\n\n` +
-            `Respons Time: ${resData.latency} ms\n` +
-            `Device Code: ${resData.json.device_code || 'DV-001'}\n` +
-            `Nilai Analog A0: ${resData.json.raw_value || '-'}\n` +
-            `Kelembaban Tanah: ${resData.json.soil_moisture}%\n\n` +
-            `Koneksi ESP dan Dashboard SiMONI-TANI 100% SINKRON!`
-        );
+        showAlertModal({
+          type: 'success',
+          title: 'Diagnosa Hardware ESP Berhasil',
+          subtitle: `HTTP ${resData.status} - Sinkronisasi 100% Valid`,
+          badge: `${resData.latency} ms`,
+          message: 'Koneksi lokal ESP32 langsung terhubung dan mengirim data mikroklimat.',
+          details: [
+            { label: 'Device Code', value: resData.json.device_code || 'DV-001', color: 'cyan' },
+            { label: 'Latency Respons', value: `${resData.latency} ms`, color: 'emerald' },
+            { label: 'Kelembaban Tanah', value: `${resData.json.soil_moisture}%`, color: 'emerald' },
+            { label: 'Raw ADC (A0)', value: resData.json.raw_value || '-', color: 'slate' },
+          ],
+          primaryAction: {
+            label: 'Mulai Live Polling',
+            onClick: () => startEspPolling(),
+          },
+          secondaryAction: {
+            label: 'Tutup',
+          },
+        });
       })
       .catch((err) => {
-        alert(`❌ DIAGNOSA GAGAL!\n\nError: ${err.message}\nTarget: ${endpoint}\nPeriksa koneksi Wi-Fi atau gunakan /simulator.`);
+        showAlertModal({
+          type: 'error',
+          title: 'Diagnosa Hardware Gagal',
+          subtitle: 'Koneksi HTTP Tidak Dapat Terbuka',
+          message: `Gagal mengakses ${endpoint}. Pastikan IP benar atau gunakan mode MQTT / Simulator. Error: ${err.message}`,
+        });
       });
   };
 

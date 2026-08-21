@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { publishOtaCommand } from '@/lib/mqtt/mqttClient';
 import { getLocalNetworkIps } from '@/lib/network/ipDetector';
+import prisma from '@/lib/db/prisma';
 
 export const runtime = 'nodejs';
 
@@ -40,6 +41,26 @@ export async function POST(request: NextRequest) {
     };
 
     const result = await publishOtaCommand(otaPayload);
+
+    // Save deployment log in MySQL
+    try {
+      const pkg = await prisma.firmwarePackage.findUnique({ where: { filename } });
+      const dev = await prisma.device.findUnique({ where: { deviceCode: device_code } });
+
+      await prisma.otaDeploymentLog.create({
+        data: {
+          firmwareId: pkg?.id,
+          deviceId: dev?.id,
+          deviceCode: device_code,
+          targetVersion: version,
+          status: result.success ? 'COMMAND_SENT' : 'FAILED',
+          progress: 0,
+          statusMessage: result.message,
+        },
+      });
+    } catch (dbErr) {
+      console.warn('[DB OTA Deployment Log Error]:', dbErr);
+    }
 
     if (result.success) {
       return NextResponse.json({

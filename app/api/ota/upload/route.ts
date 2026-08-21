@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { saveFirmwarePackage } from '@/lib/storage/firmwareStorage';
+import { saveFirmwarePackageAsync } from '@/lib/storage/firmwareStorage';
 import { broadcastLocalEvent } from '@/lib/mqtt/mqttClient';
 
 export const runtime = 'nodejs';
@@ -12,7 +12,6 @@ export async function POST(request: NextRequest) {
     const file = formData.get('firmware') as File | null;
     const version = (formData.get('version') as string) || '1.0.1';
     const description = (formData.get('description') as string) || 'Pembaruan firmware berkala';
-    const serverIp = (formData.get('server_ip') as string) || '127.0.0.1';
 
     if (!file) {
       return NextResponse.json(
@@ -43,7 +42,7 @@ export async function POST(request: NextRequest) {
     fs.writeFileSync(filePath, buffer);
 
     const downloadUrl = `/firmware/${filename}`;
-    const newPkg = saveFirmwarePackage({
+    const newPkg = await saveFirmwarePackageAsync({
       filename,
       originalname: file.name,
       version,
@@ -61,7 +60,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Berkas firmware berhasil diunggah ke server',
+      message: 'Berkas firmware berhasil diunggah ke server dan tersimpan di database MySQL',
       firmware: newPkg,
     });
   } catch (error: any) {

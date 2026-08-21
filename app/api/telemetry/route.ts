@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { broadcastLocalEvent, getLatestReadings } from '@/lib/mqtt/mqttClient';
 import { parseTelemetryPayload } from '@/lib/mqtt/telemetryParser';
+import { getHistoricalTelemetry } from '@/lib/db/telemetryService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -8,12 +9,26 @@ export const runtime = 'nodejs';
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const device_code = searchParams.get('device_code') || 'DV-001';
-  const timeframe = searchParams.get('timeframe') || '24h';
+  const timeframe = (searchParams.get('timeframe') || '24h') as '24h' | '7d' | '30d';
 
   // Check if we have latest readings
   const latestList = getLatestReadings();
   const latestForDev = latestList.find((l) => l.device_code === device_code);
 
+  // 1. Fetch real historical logs from MySQL database
+  const dbPoints = await getHistoricalTelemetry(device_code, timeframe);
+
+  if (dbPoints.length > 0) {
+    return NextResponse.json({
+      success: true,
+      device_code,
+      timeframe,
+      data: dbPoints,
+      latest: latestForDev || dbPoints[dbPoints.length - 1],
+    });
+  }
+
+  // 2. Fallback initial baseline curve if database is empty
   const points = [];
   const hours = timeframe === '30d' ? 30 : timeframe === '7d' ? 7 : 8;
   const now = new Date();
@@ -68,13 +83,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const normalized = parseTelemetryPayload(body);
 
-    // Broadcast through SSE bridge
+    // Broadcast through SSE bridge & auto-save to MySQL
     broadcastLocalEvent('sensor_data', normalized);
 
     return NextResponse.json({
       status: 'success',
       code: 200,
-      message: 'Data sensor telemetry berhasil diproses dan disiarkan ke dashboard',
+      message: 'Data sensor telemetry berhasil diproses dan disimpan ke MySQL',
       data: normalized,
     });
   } catch (error: any) {

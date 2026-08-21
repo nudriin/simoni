@@ -61,6 +61,41 @@ export interface AlertItem {
   resolution_notes?: string;
 }
 
+// ================= NOTIFICATION & MODAL TYPES =================
+export type NotificationType = 'success' | 'error' | 'warning' | 'info';
+
+export interface AlertDetailItem {
+  label: string;
+  value: string | number;
+  highlight?: boolean;
+  color?: 'emerald' | 'amber' | 'red' | 'cyan' | 'slate';
+}
+
+export interface AlertModalData {
+  type: NotificationType;
+  title: string;
+  subtitle?: string;
+  message?: string;
+  badge?: string;
+  details?: AlertDetailItem[];
+  primaryAction?: {
+    label: string;
+    onClick?: () => void;
+  };
+  secondaryAction?: {
+    label: string;
+    onClick?: () => void;
+  };
+}
+
+export interface ToastItem {
+  id: string;
+  title: string;
+  message?: string;
+  type: NotificationType;
+  duration?: number;
+}
+
 // ================= OTA MANAGEMENT TYPES =================
 export interface FirmwarePackage {
   id: number;

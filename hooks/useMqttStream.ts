@@ -8,6 +8,10 @@ export function useMqttStream() {
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const {
+    setDevices,
+    setAlerts,
+    setPrograms,
+    setFieldActionLogs,
     updateSensorData,
     updateDeviceInfo,
     updateOtaStatus,
@@ -19,7 +23,47 @@ export function useMqttStream() {
   } = useFarmStore();
 
   useEffect(() => {
-    // Initial fetch for OTA info and network detection
+    // 1. Initial fetch for Devices from MySQL
+    fetch('/api/devices')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.devices && data.devices.length > 0) {
+          setDevices(data.devices);
+        }
+      })
+      .catch((err) => console.warn('Gagal fetch /api/devices:', err));
+
+    // 2. Initial fetch for Alerts from MySQL
+    fetch('/api/alerts')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.alerts) {
+          setAlerts(data.alerts);
+        }
+      })
+      .catch((err) => console.warn('Gagal fetch /api/alerts:', err));
+
+    // 3. Initial fetch for Programs from MySQL
+    fetch('/api/programs')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.programs) {
+          setPrograms(data.programs);
+        }
+      })
+      .catch((err) => console.warn('Gagal fetch /api/programs:', err));
+
+    // 4. Initial fetch for Field Action Reports from MySQL
+    fetch('/api/field-action')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.logs) {
+          setFieldActionLogs(data.logs);
+        }
+      })
+      .catch((err) => console.warn('Gagal fetch /api/field-action:', err));
+
+    // 5. Initial fetch for OTA info and network detection
     fetch('/api/ota/info')
       .then((res) => res.json())
       .then((data) => {
@@ -40,6 +84,7 @@ export function useMqttStream() {
       })
       .catch((err) => console.warn('Gagal fetch initial /api/ota/info:', err));
 
+    // 6. Connect Real-time SSE Bridge
     function connectSSE() {
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
@@ -74,7 +119,6 @@ export function useMqttStream() {
         } catch {}
       });
 
-      // Real-time sensor data updates store ONLY (do NOT log sensor data in OTA console!)
       es.addEventListener('sensor_data', (e) => {
         try {
           const data = JSON.parse(e.data);
@@ -84,7 +128,6 @@ export function useMqttStream() {
         }
       });
 
-      // Device info updates store
       es.addEventListener('device_info', (e) => {
         try {
           const data = JSON.parse(e.data);
@@ -94,7 +137,6 @@ export function useMqttStream() {
         }
       });
 
-      // OTA status logs in OTA console & updates progress tracker
       es.addEventListener('ota_status', (e) => {
         try {
           const data = JSON.parse(e.data);
@@ -128,7 +170,6 @@ export function useMqttStream() {
         console.warn('[SSE] Connection error. Reconnecting in 3s...');
         setMqttConnected(false);
         es.close();
-
         if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
         reconnectTimeoutRef.current = setTimeout(() => {
           connectSSE();
@@ -147,6 +188,10 @@ export function useMqttStream() {
       }
     };
   }, [
+    setDevices,
+    setAlerts,
+    setPrograms,
+    setFieldActionLogs,
     updateSensorData,
     updateDeviceInfo,
     updateOtaStatus,

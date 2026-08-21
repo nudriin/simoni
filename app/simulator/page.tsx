@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useFarmStore } from '@/lib/store/useFarmStore';
 
 export default function SimulatorPage() {
-  const { devices, updateSensorData, addConsoleLog } = useFarmStore();
+  const router = useRouter();
+  const { devices, updateSensorData, addConsoleLog, showAlertModal } = useFarmStore();
 
   const [selectedCode, setSelectedCode] = useState('DV-001');
   const [moisture, setMoisture] = useState(28.5);
@@ -79,17 +81,58 @@ export default function SimulatorPage() {
 
       addConsoleLog('STATUS', `Simulasi Ingest: ${selectedCode} | Moist: ${moisture}% | Temp: ${temp}°C`);
 
-      alert(
-        `✅ [SIMULASI INGEST HTTP 200 SUCCESS]\n\n` +
-          `Device: ${selectedCode}\n` +
-          `Kelembaban: ${moisture}%\n` +
-          `Suhu: ${temp}°C\n` +
-          `Baterai: ${battery}% (${computedVoltage}V)\n` +
-          `Alert Generated: ${data.alert_generated ? 'YA (Melewati Threshold)' : 'TIDAK (Normal)'}\n\n` +
-          `Dashboard & tabel monitoring telah diperbarui secara real-time!`
-      );
+      const hasAlert = moisture < 35.0 || temp > 35.0 || battery < 20;
+
+      showAlertModal({
+        type: hasAlert ? 'warning' : 'success',
+        title: 'Simulasi Ingest Berhasil (HTTP 200)',
+        subtitle: `Paket Telemetri ${selectedCode} Diterima & Disimpan ke MySQL`,
+        badge: selectedCode,
+        message: 'Data sensor dan tegangan baterai telah disiarkan ke SSE Bridge dan masuk ke database.',
+        details: [
+          { label: 'Kode Perangkat', value: selectedCode, color: 'cyan' },
+          {
+            label: 'Kelembaban Tanah',
+            value: `${moisture}%`,
+            color: moisture < 35 ? 'red' : 'emerald',
+            highlight: moisture < 35,
+          },
+          {
+            label: 'Suhu Lahan',
+            value: `${temp} °C`,
+            color: temp > 35 ? 'red' : 'emerald',
+            highlight: temp > 35,
+          },
+          {
+            label: 'Daya Baterai 2S',
+            value: `${battery}% (${computedVoltage}V)`,
+            color: battery < 20 ? 'red' : 'emerald',
+            highlight: battery < 20,
+          },
+          { label: 'Nutrisi Tanah (EC)', value: `${nutrient} mS/cm`, color: 'slate' },
+          {
+            label: 'Status Peringatan',
+            value: hasAlert ? '🚨 ALARM AKTIF' : '✅ KONDISI NORMAL',
+            color: hasAlert ? 'red' : 'emerald',
+            highlight: hasAlert,
+          },
+        ],
+        primaryAction: {
+          label: 'Lihat di Monitoring',
+          onClick: () => router.push('/monitoring'),
+        },
+        secondaryAction: {
+          label: 'Tutup',
+        },
+      });
     } catch (err: any) {
       setJsonResponse(JSON.stringify({ error: err.message }, null, 2));
+      showAlertModal({
+        type: 'error',
+        title: 'Simulasi Ingest Gagal',
+        subtitle: 'Terjadi Kesalahan Jaringan / Server',
+        message: err.message || 'Gagal mengirimkan payload simulasi.',
+      });
     } finally {
       setIsSending(false);
     }

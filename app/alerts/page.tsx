@@ -7,7 +7,7 @@ import { AlertItem } from '@/types';
 
 export default function AlertsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'new' | 'acknowledged' | 'resolved'>('all');
-  const { alerts, updateAlertStatus } = useFarmStore();
+  const { alerts, updateAlertStatus, showAlertModal, showToast } = useFarmStore();
 
   const filteredAlerts = alerts.filter((alt) => {
     if (statusFilter === 'all') return true;
@@ -16,19 +16,27 @@ export default function AlertsPage() {
   });
 
   const sendWhatsAppSim = (deviceCode: string, alertType: string) => {
-    alert(
-      `📲 [SIMULASI WAZAP.ID NOTIFICATION GATEWAY]\n\nPesan WhatsApp berhasil dipancarkan ke Petugas PPL Lapangan:\n\n` +
-        `"🚨 PERINGATAN DINAS TPHP PROV. KALTENG:\n` +
-        `Perangkat: ${deviceCode}\n` +
-        `Jenis Anomali: ${alertType}\n` +
-        `Waktu: ${new Date().toLocaleTimeString('id-ID')} WIB\n\n` +
-        `Harap segera lakukan inspeksi dan verifikasi lahan binaan!"`
-    );
+    showAlertModal({
+      type: 'success',
+      title: 'WhatsApp Gateway Broadcast',
+      subtitle: 'Integrasi Resmi Wazap.id Dinas Pertanian',
+      badge: 'wazap.id',
+      message: 'Notifikasi darurat berhasil dipancarkan ke smartphone Petugas PPL Lapangan binaan.',
+      details: [
+        { label: 'Kode Perangkat', value: deviceCode, color: 'cyan' },
+        { label: 'Kategori Peringatan', value: alertType, color: 'red', highlight: true },
+        { label: 'Gateway Provider', value: 'Wazap.id Multi-Device', color: 'emerald' },
+        { label: 'Waktu Pancar', value: `${new Date().toLocaleTimeString('id-ID')} WIB`, color: 'slate' },
+      ],
+      primaryAction: {
+        label: 'Tutup & Pantau SLA',
+      },
+    });
   };
 
   const handleResolve = (id: number) => {
     updateAlertStatus(id, 'resolved', 'Ditandai selesai secara manual dari Alert Center.');
-    alert('Tiket insiden berhasil diperbarui menjadi SELESAI (RESOLVED).');
+    showToast('Tiket Selesai', 'Tiket insiden berhasil diperbarui menjadi RESOLVED.', 'success');
   };
 
   return (
