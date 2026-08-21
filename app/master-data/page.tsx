@@ -2,9 +2,18 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useFarmStore } from '@/lib/store/useFarmStore';
-import { Regency, Commodity, CommodityCategory, FarmerGroup, Device, District, ProgramKalteng } from '@/types';
+import {
+  Regency,
+  Commodity,
+  CommodityCategory,
+  FarmerGroup,
+  Device,
+  District,
+  ProgramKalteng,
+  FieldChecklistItem,
+} from '@/types';
 
-type MasterTab = 'wilayah' | 'komoditas' | 'kategori' | 'program' | 'perangkat' | 'poktan';
+type MasterTab = 'wilayah' | 'komoditas' | 'kategori' | 'checklist' | 'program' | 'perangkat' | 'poktan';
 
 export default function MasterDataPage() {
   const [activeTab, setActiveTab] = useState<MasterTab>('wilayah');
@@ -15,6 +24,7 @@ export default function MasterDataPage() {
   const [regencies, setRegencies] = useState<Regency[]>([]);
   const [commodities, setCommodities] = useState<Commodity[]>([]);
   const [commodityCategories, setCommodityCategories] = useState<CommodityCategory[]>([]);
+  const [checklists, setChecklists] = useState<FieldChecklistItem[]>([]);
   const [farmerGroups, setFarmerGroups] = useState<FarmerGroup[]>([]);
   const [masterPrograms, setMasterPrograms] = useState<ProgramKalteng[]>([]);
   const { devices, setDevices, showAlertModal, showToast, setSelectedDeviceForEdit } = useFarmStore();
@@ -56,6 +66,17 @@ export default function MasterDataPage() {
   const [comMaxTemp, setComMaxTemp] = useState('33.0');
   const [comIdealEc, setComIdealEc] = useState('1.8');
   const [comIcon, setComIcon] = useState('fa-seedling');
+
+  // Modals for Checklist Kunjungan Lapangan
+  const [showChecklistModal, setShowChecklistModal] = useState(false);
+  const [editChecklist, setEditChecklist] = useState<FieldChecklistItem | null>(null);
+  const [chkCode, setChkCode] = useState('');
+  const [chkName, setChkName] = useState('');
+  const [chkCategory, setChkCategory] = useState('Hardware & Sensor');
+  const [chkDesc, setChkDesc] = useState('');
+  const [chkIcon, setChkIcon] = useState('fa-square-check');
+  const [chkIsRequired, setChkIsRequired] = useState(false);
+  const [chkIsActive, setChkIsActive] = useState(true);
 
   // Modals for Program Bantuan & Strategis
   const [showProgramModal, setShowProgramModal] = useState(false);
@@ -105,19 +126,21 @@ export default function MasterDataPage() {
   const loadMasterData = useCallback(async () => {
     setLoading(true);
     try {
-      const [regRes, comRes, catRes, fgRes, progRes, devRes] = await Promise.all([
+      const [regRes, comRes, catRes, chkRes, fgRes, progRes, devRes] = await Promise.all([
         fetch('/api/master/regencies'),
         fetch('/api/master/commodities'),
         fetch('/api/master/commodity-categories'),
+        fetch('/api/master/checklists'),
         fetch('/api/master/farmer-groups'),
         fetch('/api/programs'),
         fetch('/api/devices'),
       ]);
 
-      const [regData, comData, catData, fgData, progData, devData] = await Promise.all([
+      const [regData, comData, catData, chkData, fgData, progData, devData] = await Promise.all([
         regRes.json(),
         comRes.json(),
         catRes.json(),
+        chkRes.json(),
         fgRes.json(),
         progRes.json(),
         devRes.json(),
@@ -126,6 +149,7 @@ export default function MasterDataPage() {
       if (regData.success && regData.regencies) setRegencies(regData.regencies);
       if (comData.success && comData.commodities) setCommodities(comData.commodities);
       if (catData.success && catData.categories) setCommodityCategories(catData.categories);
+      if (chkData.success && chkData.checklists) setChecklists(chkData.checklists);
       if (fgData.success && fgData.farmer_groups) setFarmerGroups(fgData.farmer_groups);
       if (progData.success && progData.programs) setMasterPrograms(progData.programs);
       if (devData.success && devData.devices) setDevices(devData.devices);
@@ -406,6 +430,60 @@ export default function MasterDataPage() {
     });
   };
 
+  // ================= CRUD HANDLERS: CHECKLIST LAPANGAN =================
+  const handleSaveChecklist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const isEdit = !!editChecklist;
+      const res = await fetch('/api/master/checklists', {
+        method: isEdit ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editChecklist?.id,
+          code: chkCode,
+          name: chkName,
+          category: chkCategory,
+          description: chkDesc,
+          icon: chkIcon,
+          is_required: chkIsRequired,
+          is_active: chkIsActive,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        showToast('Berhasil', data.message, 'success');
+        setShowChecklistModal(false);
+        setEditChecklist(null);
+        loadMasterData();
+      } else {
+        showToast('Gagal', data.message, 'error');
+      }
+    } catch (err: any) {
+      showToast('Error', err.message, 'error');
+    }
+  };
+
+  const handleDeleteChecklist = (chk: FieldChecklistItem) => {
+    showAlertModal({
+      type: 'warning',
+      title: 'Hapus Item Checklist?',
+      subtitle: chk.name,
+      message: `Apakah Anda yakin ingin menghapus item checklist "${chk.name}"?`,
+      primaryAction: {
+        label: 'Ya, Hapus Checklist',
+        onClick: async () => {
+          const res = await fetch(`/api/master/checklists?id=${chk.id}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (data.success) {
+            showToast('Checklist Dihapus', data.message, 'info');
+            loadMasterData();
+          }
+        },
+      },
+    });
+  };
+
   // ================= CRUD HANDLERS: PROGRAM BANTUAN =================
   const handleSaveProgram = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -589,6 +667,14 @@ export default function MasterDataPage() {
       c.code.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const filteredChecklists = checklists.filter(
+    (chk) =>
+      chk.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      chk.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      chk.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (chk.description && chk.description.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
   const filteredPrograms = masterPrograms.filter(
     (p) =>
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -631,7 +717,7 @@ export default function MasterDataPage() {
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Administrasi wilayah 14 kabupaten/kota Kalteng, kategori komoditas, ambang batas sensor, program bantuan, inventaris IoT, dan poktan
+              Administrasi wilayah Kalteng, komoditas, checklist kunjungan lapangan, program bantuan, inventaris IoT, dan poktan
             </p>
           </div>
         </div>
@@ -643,8 +729,8 @@ export default function MasterDataPage() {
             <span className="font-bold text-emerald-400 text-sm">{regencies.length} Kab/Kota</span>
           </div>
           <div className="bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700/80 text-center">
-            <span className="text-[10px] text-slate-400 block">Program</span>
-            <span className="font-bold text-amber-400 text-sm">{masterPrograms.length} Agenda</span>
+            <span className="text-[10px] text-slate-400 block">Checklist</span>
+            <span className="font-bold text-blue-400 text-sm">{checklists.length} Item</span>
           </div>
           <div className="bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700/80 text-center">
             <span className="text-[10px] text-slate-400 block">Komoditas</span>
@@ -673,7 +759,7 @@ export default function MasterDataPage() {
             }`}
           >
             <i className="fa-solid fa-map-location-dot"></i>
-            <span>1. Wilayah & Kecamatan ({regencies.length})</span>
+            <span>1. Wilayah ({regencies.length})</span>
           </button>
 
           <button
@@ -708,6 +794,21 @@ export default function MasterDataPage() {
 
           <button
             onClick={() => {
+              setActiveTab('checklist');
+              setSearchQuery('');
+            }}
+            className={`px-3 py-2 rounded-lg font-bold text-xs transition flex items-center gap-1.5 ${
+              activeTab === 'checklist'
+                ? 'bg-white text-emerald-700 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <i className="fa-solid fa-list-check text-blue-600"></i>
+            <span>4. Checklist Lapangan ({checklists.length})</span>
+          </button>
+
+          <button
+            onClick={() => {
               setActiveTab('program');
               setSearchQuery('');
             }}
@@ -718,7 +819,7 @@ export default function MasterDataPage() {
             }`}
           >
             <i className="fa-solid fa-hand-holding-hand text-amber-600"></i>
-            <span>4. Program Bantuan ({masterPrograms.length})</span>
+            <span>5. Program ({masterPrograms.length})</span>
           </button>
 
           <button
@@ -733,7 +834,7 @@ export default function MasterDataPage() {
             }`}
           >
             <i className="fa-solid fa-microchip"></i>
-            <span>5. Perangkat ({devices.length})</span>
+            <span>6. Perangkat ({devices.length})</span>
           </button>
 
           <button
@@ -748,7 +849,7 @@ export default function MasterDataPage() {
             }`}
           >
             <i className="fa-solid fa-users"></i>
-            <span>6. Poktan ({farmerGroups.length})</span>
+            <span>7. Poktan ({farmerGroups.length})</span>
           </button>
         </div>
 
@@ -760,7 +861,7 @@ export default function MasterDataPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari data..."
-              className="text-xs bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-8 py-2 w-40 sm:w-52 focus:outline-none focus:border-emerald-500"
+              className="text-xs bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-8 py-2 w-36 sm:w-48 focus:outline-none focus:border-emerald-500"
             />
             <i className="fa-solid fa-magnifying-glass absolute right-2.5 top-2.5 text-xs text-slate-400"></i>
           </div>
@@ -822,6 +923,26 @@ export default function MasterDataPage() {
             >
               <i className="fa-solid fa-plus text-[10px]"></i>
               <span>Tambah Kategori</span>
+            </button>
+          )}
+
+          {activeTab === 'checklist' && (
+            <button
+              onClick={() => {
+                setEditChecklist(null);
+                setChkCode(`CHK-0${checklists.length + 1}`);
+                setChkName('');
+                setChkCategory('Hardware & Sensor');
+                setChkDesc('');
+                setChkIcon('fa-square-check');
+                setChkIsRequired(false);
+                setChkIsActive(true);
+                setShowChecklistModal(true);
+              }}
+              className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center gap-1.5"
+            >
+              <i className="fa-solid fa-plus text-[10px]"></i>
+              <span>Tambah Checklist</span>
             </button>
           )}
 
@@ -1161,7 +1282,105 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= TAB 4: PROGRAM BANTUAN & STRATEGIS (BARU!) ================= */}
+      {/* ================= TAB 4: CHECKLIST LAPANGAN (BARU!) ================= */}
+      {activeTab === 'checklist' && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-600">
+              <thead className="bg-slate-100 text-slate-700 uppercase font-bold text-[10px] tracking-wider">
+                <tr>
+                  <th className="p-3">Kode</th>
+                  <th className="p-3">Nama Tindakan Checklist</th>
+                  <th className="p-3">Kategori</th>
+                  <th className="p-3">Deskripsi Prosedur</th>
+                  <th className="p-3 text-center">Wajib?</th>
+                  <th className="p-3 text-center">Status</th>
+                  <th className="p-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredChecklists.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-slate-400">
+                      Tidak ada item checklist yang sesuai dengan filter pencarian.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredChecklists.map((chk) => (
+                    <tr key={chk.id} className="hover:bg-slate-50 transition">
+                      <td className="p-3 font-mono font-bold text-blue-700">{chk.code}</td>
+                      <td className="p-3 font-bold text-slate-900">
+                        <div className="flex items-center gap-2">
+                          <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 border border-blue-200 flex items-center justify-center text-xs">
+                            <i className={`fa-solid ${chk.icon || 'fa-square-check'}`}></i>
+                          </span>
+                          <span>{chk.name}</span>
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[10px] font-semibold border border-slate-200">
+                          {chk.category}
+                        </span>
+                      </td>
+                      <td className="p-3 text-slate-600 max-w-md">{chk.description || '-'}</td>
+                      <td className="p-3 text-center">
+                        {chk.is_required ? (
+                          <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-bold">
+                            Mandatori
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded text-[10px]">
+                            Opsional
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3 text-center">
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${
+                            chk.is_active
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-slate-200 text-slate-500'
+                          }`}
+                        >
+                          {chk.is_active ? 'AKTIF' : 'NON-AKTIF'}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end space-x-1.5">
+                          <button
+                            onClick={() => {
+                              setEditChecklist(chk);
+                              setChkCode(chk.code);
+                              setChkName(chk.name);
+                              setChkCategory(chk.category);
+                              setChkDesc(chk.description || '');
+                              setChkIcon(chk.icon || 'fa-square-check');
+                              setChkIsRequired(chk.is_required);
+                              setChkIsActive(chk.is_active);
+                              setShowChecklistModal(true);
+                            }}
+                            className="px-2 py-1 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-semibold text-[10px] rounded-lg border border-slate-200 transition"
+                          >
+                            <i className="fa-solid fa-pen-to-square mr-1"></i> Edit
+                          </button>
+                          <button
+                            onClick={() => handleDeleteChecklist(chk)}
+                            className="px-2 py-1 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white font-semibold text-[10px] rounded-lg border border-rose-200 transition"
+                          >
+                            <i className="fa-solid fa-trash-can"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 5: PROGRAM BANTUAN ================= */}
       {activeTab === 'program' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -1246,7 +1465,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= TAB 5: INVENTARIS PERANGKAT IOT ================= */}
+      {/* ================= TAB 6: INVENTARIS PERANGKAT IOT ================= */}
       {activeTab === 'perangkat' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -1333,7 +1552,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= TAB 6: KELOMPOK TANI ================= */}
+      {/* ================= TAB 7: KELOMPOK TANI ================= */}
       {activeTab === 'poktan' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -1422,7 +1641,129 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= MODAL FORM PROGRAM BANTUAN (BARU!) ================= */}
+      {/* ================= MODAL FORM CHECKLIST LAPANGAN (BARU!) ================= */}
+      {showChecklistModal && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="font-bold text-slate-900 text-sm">
+                {editChecklist ? 'Edit Item Checklist Lapangan' : 'Tambah Checklist Lapangan Baru'}
+              </h3>
+              <button
+                onClick={() => setShowChecklistModal(false)}
+                className="text-slate-400 hover:text-slate-700 text-lg"
+              >
+                &times;
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveChecklist} className="space-y-3">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Kode:</label>
+                  <input
+                    type="text"
+                    value={chkCode}
+                    onChange={(e) => setChkCode(e.target.value)}
+                    placeholder="CHK-01"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-mono uppercase font-bold text-blue-700"
+                    required
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Nama Tindakan:</label>
+                  <input
+                    type="text"
+                    value={chkName}
+                    onChange={(e) => setChkName(e.target.value)}
+                    placeholder="Pemeriksaan Pompa Irigasi"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-semibold"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Kategori:</label>
+                  <select
+                    value={chkCategory}
+                    onChange={(e) => setChkCategory(e.target.value)}
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2"
+                  >
+                    <option value="Hardware & Sensor">Hardware & Sensor</option>
+                    <option value="Irigasi & Air">Irigasi & Air</option>
+                    <option value="Agronomi & Nutrisi">Agronomi & Nutrisi</option>
+                    <option value="Proteksi Tanaman">Proteksi Tanaman</option>
+                    <option value="Infrastruktur Lahan">Infrastruktur Lahan</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Ikon FontAwesome:</label>
+                  <input
+                    type="text"
+                    value={chkIcon}
+                    onChange={(e) => setChkIcon(e.target.value)}
+                    placeholder="fa-square-check"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Deskripsi & Prosedur:</label>
+                <textarea
+                  rows={2}
+                  value={chkDesc}
+                  onChange={(e) => setChkDesc(e.target.value)}
+                  placeholder="Petunjuk tindakan fisik yang harus dilakukan petugas PPL..."
+                  className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2"
+                ></textarea>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <label className="flex items-center p-2.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={chkIsRequired}
+                    onChange={(e) => setChkIsRequired(e.target.checked)}
+                    className="w-4 h-4 text-emerald-600 rounded mr-2"
+                  />
+                  <span className="font-semibold text-slate-800">Wajib Diisi (Mandatori)</span>
+                </label>
+
+                <label className="flex items-center p-2.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer text-xs">
+                  <input
+                    type="checkbox"
+                    checked={chkIsActive}
+                    onChange={(e) => setChkIsActive(e.target.checked)}
+                    className="w-4 h-4 text-emerald-600 rounded mr-2"
+                  />
+                  <span className="font-semibold text-slate-800">Status Aktif</span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end space-x-2 pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowChecklistModal(false)}
+                  className="px-3 py-2 bg-slate-100 text-slate-700 text-xs rounded-xl font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs rounded-xl font-bold"
+                >
+                  Simpan Checklist
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL FORM PROGRAM BANTUAN ================= */}
       {showProgramModal && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">

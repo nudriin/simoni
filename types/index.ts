@@ -52,6 +52,17 @@ export interface FarmerGroup {
   device_count?: number;
 }
 
+export interface FieldChecklistItem {
+  id: number;
+  code: string;
+  name: string;
+  category: string;
+  description?: string | null;
+  icon?: string | null;
+  is_required: boolean;
+  is_active: boolean;
+}
+
 // ================= DEVICE & TELEMETRY TYPES =================
 export type DeviceStatus = 'normal' | 'warning' | 'critical' | 'offline';
 
@@ -219,12 +230,7 @@ export interface FieldActionLog {
   alert_id?: number;
   device_code: string;
   officer_name: string;
-  checklist: {
-    irigasi: boolean;
-    sensor_clean: boolean;
-    pupuk: boolean;
-    battery_check?: boolean;
-  };
+  checklist: Record<string, boolean>;
   notes: string;
   status: IncidentStatus;
   photo_url?: string;

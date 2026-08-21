@@ -1,23 +1,47 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFarmStore } from '@/lib/store/useFarmStore';
+import { FieldChecklistItem } from '@/types';
 
 export default function FieldActionPage() {
   const router = useRouter();
-  const { alerts, devices, fieldActionLogs, addFieldActionLog, updateAlertStatus, showAlertModal } = useFarmStore();
+  const { alerts, fieldActionLogs, addFieldActionLog, updateAlertStatus, showAlertModal } = useFarmStore();
 
   const [selectedAlertId, setSelectedAlertId] = useState<string>('');
   const [officerName, setOfficerName] = useState('Budi Santoso, S.TP (PPL Kab. Kapuas)');
-  const [chkIrigasi, setChkIrigasi] = useState(true);
-  const [chkSensorClean, setChkSensorClean] = useState(true);
-  const [chkPupuk, setChkPupuk] = useState(false);
-  const [chkBattery, setChkBattery] = useState(true);
+  const [checklistItems, setChecklistItems] = useState<FieldChecklistItem[]>([]);
+  const [checkedState, setCheckedState] = useState<Record<string, boolean>>({});
   const [actionNote, setActionNote] = useState('');
   const [targetStatus, setTargetStatus] = useState<'resolved' | 'acknowledged'>('resolved');
 
+  // Load Master Checklist Items
+  useEffect(() => {
+    fetch('/api/master/checklists')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.checklists) {
+          const active = data.checklists.filter((item: FieldChecklistItem) => item.is_active);
+          setChecklistItems(active);
+          const initial: Record<string, boolean> = {};
+          active.forEach((item: FieldChecklistItem) => {
+            initial[item.code] = item.is_required || false;
+          });
+          setCheckedState(initial);
+        }
+      })
+      .catch((err) => console.warn('Gagal memuat master checklist:', err));
+  }, []);
+
   const activeAlerts = alerts.filter((a) => a.status !== 'resolved');
+
+  const handleToggleChecklist = (code: string) => {
+    setCheckedState((prev) => ({
+      ...prev,
+      [code]: !prev[code],
+    }));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,39 +58,40 @@ export default function FieldActionPage() {
       }
     }
 
+    // Prepare checklist summary for display
+    const completedItems = checklistItems
+      .filter((item) => checkedState[item.code])
+      .map((item) => item.name);
+
     addFieldActionLog({
       alert_id: alertIdNum,
       device_code: devCode,
       officer_name: officerName,
-      checklist: {
-        irigasi: chkIrigasi,
-        sensor_clean: chkSensorClean,
-        pupuk: chkPupuk,
-        battery_check: chkBattery,
-      },
+      checklist: checkedState,
       notes: actionNote,
       status: targetStatus,
     });
 
-      showAlertModal({
-        type: 'success',
-        title: 'Laporan Lapangan Tersimpan',
-        subtitle: 'Buku Log Resmi Petugas PPL Dinas TPHP',
-        badge: devCode,
-        message: 'Laporan tindakan korektif fisik telah berhasil diverifikasi dan disimpan ke database MySQL.',
-        details: [
-          { label: 'Petugas Penanggung Jawab', value: officerName, color: 'emerald' },
-          { label: 'Perangkat Sasaran', value: devCode, color: 'cyan' },
-          { label: 'Status Penanganan', value: targetStatus.toUpperCase(), color: 'emerald' },
-          { label: 'Catatan Tindakan', value: actionNote || 'Tindakan selesai.', color: 'slate' },
-        ],
-        primaryAction: {
-          label: 'Kembali ke Pusat Alarm',
-          onClick: () => router.push('/alerts'),
-        },
-      });
+    showAlertModal({
+      type: 'success',
+      title: 'Laporan Lapangan Tersimpan',
+      subtitle: 'Buku Log Resmi Petugas PPL Dinas TPHP',
+      badge: devCode,
+      message: 'Laporan tindakan korektif fisik telah berhasil diverifikasi dan disimpan ke database MySQL.',
+      details: [
+        { label: 'Petugas Penanggung Jawab', value: officerName, color: 'emerald' },
+        { label: 'Perangkat Sasaran', value: devCode, color: 'cyan' },
+        { label: 'Tindakan Terlaksana', value: `${completedItems.length} dari ${checklistItems.length} Prosedur`, color: 'emerald' },
+        { label: 'Status Penanganan', value: targetStatus.toUpperCase(), color: 'emerald' },
+        { label: 'Catatan Tindakan', value: actionNote || 'Tindakan selesai.', color: 'slate' },
+      ],
+      primaryAction: {
+        label: 'Kembali ke Pusat Alarm',
+        onClick: () => router.push('/alerts'),
+      },
+    });
 
-      setActionNote('');
+    setActionNote('');
   };
 
   return (
@@ -82,7 +107,7 @@ export default function FieldActionPage() {
               Checklist & Tindak Lanjut Kunjungan Lahan
             </h3>
             <p className="text-xs text-slate-500">
-              Form verifikasi fisik kondisi sensor, irigasi, dan pemupukan di lapangan
+              Form verifikasi fisik kondisi sensor, irigasi, dan pemupukan di lapangan berbasis master checklist terpadu
             </p>
           </div>
         </div>
@@ -117,56 +142,60 @@ export default function FieldActionPage() {
                 type="text"
                 value={officerName}
                 onChange={(e) => setOfficerName(e.target.value)}
-                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:border-emerald-500"
+                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:border-emerald-500 font-medium"
                 required
               />
             </div>
           </div>
 
+          {/* DYNAMIC CHECKLIST SECTION */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">
-              Checklist Kunjungan Lapangan:
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <label className="flex items-center p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs hover:bg-slate-100 transition">
-                <input
-                  type="checkbox"
-                  checked={chkIrigasi}
-                  onChange={(e) => setChkIrigasi(e.target.checked)}
-                  className="w-4 h-4 text-emerald-600 rounded mr-2"
-                />
-                <span>Pemeriksaan Pompa Irigasi</span>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-xs font-bold text-slate-700">
+                Checklist Kunjungan Lapangan (Master Prosedur):
               </label>
+              <span className="text-[10px] text-slate-400 font-mono">
+                {checklistItems.filter((item) => checkedState[item.code]).length} / {checklistItems.length} Checklist Terpilih
+              </span>
+            </div>
 
-              <label className="flex items-center p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs hover:bg-slate-100 transition">
-                <input
-                  type="checkbox"
-                  checked={chkSensorClean}
-                  onChange={(e) => setChkSensorClean(e.target.checked)}
-                  className="w-4 h-4 text-emerald-600 rounded mr-2"
-                />
-                <span>Pembersihan Probe Sensor</span>
-              </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {checklistItems.map((item) => (
+                <label
+                  key={item.id}
+                  className={`flex items-start p-3 rounded-xl border transition cursor-pointer select-none ${
+                    checkedState[item.code]
+                      ? 'bg-emerald-50/70 border-emerald-400 shadow-2xs'
+                      : 'bg-slate-50 border-slate-200 hover:bg-slate-100/80'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={!!checkedState[item.code]}
+                    onChange={() => handleToggleChecklist(item.code)}
+                    className="w-4 h-4 text-emerald-600 rounded mr-2.5 mt-0.5 accent-emerald-600 cursor-pointer"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-bold text-slate-900 line-clamp-1">{item.name}</span>
+                      {item.is_required && (
+                        <span className="px-1.5 py-0.2 bg-amber-100 text-amber-800 text-[9px] font-bold rounded flex-shrink-0">
+                          Wajib
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">
+                      {item.description || item.category}
+                    </p>
+                  </div>
+                </label>
+              ))}
 
-              <label className="flex items-center p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs hover:bg-slate-100 transition">
-                <input
-                  type="checkbox"
-                  checked={chkPupuk}
-                  onChange={(e) => setChkPupuk(e.target.checked)}
-                  className="w-4 h-4 text-emerald-600 rounded mr-2"
-                />
-                <span>Penambahan Nutrisi / Pupuk</span>
-              </label>
-
-              <label className="flex items-center p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs hover:bg-slate-100 transition">
-                <input
-                  type="checkbox"
-                  checked={chkBattery}
-                  onChange={(e) => setChkBattery(e.target.checked)}
-                  className="w-4 h-4 text-emerald-600 rounded mr-2"
-                />
-                <span>Cek Baterai 2S & Solar Panel</span>
-              </label>
+              {checklistItems.length === 0 && (
+                <div className="col-span-full p-4 text-center text-slate-400 text-xs italic">
+                  Sedang memuat daftar checklist kunjungan lapangan...
+                </div>
+              )}
             </div>
           </div>
 
@@ -178,7 +207,7 @@ export default function FieldActionPage() {
               rows={3}
               value={actionNote}
               onChange={(e) => setActionNote(e.target.value)}
-              placeholder="Tuliskan tindakan korektif yang dilakukan di lahan (contoh: Menghidupkan pompa irigasi selama 45 menit, membersihkan probe sensor yang kotor)..."
+              placeholder="Tuliskan rincian tindakan korektif yang dilakukan di lahan (contoh: Mengaktifkan irigasi 45 menit, membersihkan probe sensor tanah dari kerak lumpur, menambah pupuk NPK)..."
               className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:border-emerald-500"
               required
             ></textarea>
@@ -251,10 +280,16 @@ export default function FieldActionPage() {
                   <td className="p-3 font-semibold text-slate-800">{log.officer_name}</td>
                   <td className="p-3">
                     <div className="flex flex-wrap gap-1 text-[10px]">
-                      {log.checklist.irigasi && <span className="px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded">Irigasi</span>}
-                      {log.checklist.sensor_clean && <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded">Bersih Sensor</span>}
-                      {log.checklist.pupuk && <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded">Pupuk</span>}
-                      {log.checklist.battery_check && <span className="px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded">Baterai</span>}
+                      {Object.entries(log.checklist || {}).map(([key, val]) =>
+                        val ? (
+                          <span
+                            key={key}
+                            className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-medium"
+                          >
+                            {key.replace(/^chk-?/i, '').replace(/_/g, ' ')}
+                          </span>
+                        ) : null
+                      )}
                     </div>
                   </td>
                   <td className="p-3 text-slate-700">{log.notes}</td>

@@ -143,7 +143,23 @@ model StrategicProgram {
   @@map("strategic_programs")
 }
 
-// ================= 7. MASTER PERANGKAT IOT =================
+// ================= 7. MASTER CHECKLIST KUNJUNGAN LAPANGAN =================
+model FieldChecklistItem {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(50) // e.g. "CHK-IRIGASI", "CHK-SENSOR"
+  name        String   @db.VarChar(150) // e.g. "Pemeriksaan Pompa Irigasi"
+  category    String   @default("Hardware & Sensor") @db.VarChar(100) // e.g. "Irigasi & Air", "Agronomi & Nutrisi"
+  description String?  @db.Text
+  icon        String?  @default("fa-square-check") @db.VarChar(50)
+  isRequired  Boolean  @default(false) @map("is_required")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("field_checklist_items")
+}
+
+// ================= 8. MASTER PERANGKAT IOT =================
 enum DeviceStatus {
   normal
   warning
@@ -194,7 +210,7 @@ model Device {
   @@map("devices")
 }
 
-// ================= 8. TIME-SERIES TELEMETRI SENSOR =================
+// ================= 9. TIME-SERIES TELEMETRI SENSOR =================
 model TelemetryLog {
   id             BigInt   @id @default(autoincrement())
   deviceId       Int      @map("device_id")
@@ -218,7 +234,7 @@ model TelemetryLog {
   @@map("telemetry_logs")
 }
 
-// ================= 9. PUSAT PERINGATAN & INSIDEN =================
+// ================= 10. PUSAT PERINGATAN & INSIDEN =================
 enum AlertSeverity {
   critical
   warning
@@ -258,7 +274,7 @@ model AlertIncident {
   @@map("alert_incidents")
 }
 
-// ================= 10. LAPORAN TINDAK LANJUT PPL =================
+// ================= 11. LAPORAN TINDAK LANJUT PPL =================
 model FieldActionReport {
   id           Int            @id @default(autoincrement())
   alertId      Int?           @map("alert_id")
@@ -284,7 +300,7 @@ model FieldActionReport {
   @@map("field_action_reports")
 }
 
-// ================= 11. REPOSITORI FIRMWARE OTA =================
+// ================= 12. REPOSITORI FIRMWARE OTA =================
 model FirmwarePackage {
   id           Int      @id @default(autoincrement())
   filename     String   @unique @db.VarChar(255)
@@ -301,7 +317,7 @@ model FirmwarePackage {
   @@map("firmware_packages")
 }
 
-// ================= 12. LOG DEPLOYMENT OTA =================
+// ================= 13. LOG DEPLOYMENT OTA =================
 enum OtaExecutionStatus {
   COMMAND_SENT
   DOWNLOADING

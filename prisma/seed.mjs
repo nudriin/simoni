@@ -377,7 +377,74 @@ async function main() {
   }
   console.log('✅ Strategic Programs seeded.');
 
-  // ================= 6. SEED USERS =================
+  // ================= 6. SEED MASTER CHECKLIST LAPANGAN =================
+  const checklistItems = [
+    {
+      code: 'CHK-IRIGASI',
+      name: 'Pemeriksaan Pompa & Jaringan Pipa Irigasi',
+      category: 'Irigasi & Air',
+      description: 'Cek debit aliran air, valve selenoid, dan kondisi fisik pompa irigasi tetes/sprinkler.',
+      icon: 'fa-faucet-drip',
+      isRequired: true,
+      isActive: true,
+    },
+    {
+      code: 'CHK-SENSOR',
+      name: 'Pembersihan Probe Sensor Tanah & Air',
+      category: 'Hardware & Sensor',
+      description: 'Bersihkan kerak lumpur dan residu garam pada pin elektroda tanah / probe EC.',
+      icon: 'fa-broom',
+      isRequired: true,
+      isActive: true,
+    },
+    {
+      code: 'CHK-PUPUK',
+      name: 'Penambahan Nutrisi & Pemupukan Susulan',
+      category: 'Agronomi & Nutrisi',
+      description: 'Aplikasi pupuk NPK / pembenah tanah sesuai rekomendasi nilai EC telemetri.',
+      icon: 'fa-flask',
+      isRequired: false,
+      isActive: true,
+    },
+    {
+      code: 'CHK-BATERAI',
+      name: 'Cek Baterai 2S, Panel Surya & Konektor',
+      category: 'Hardware & Sensor',
+      description: 'Ukur tegangan baterai (normal 7.2V - 8.4V), lap permukaan solar panel dari debu.',
+      icon: 'fa-solar-panel',
+      isRequired: false,
+      isActive: true,
+    },
+    {
+      code: 'CHK-HAMA',
+      name: 'Pengamatan Gejala Hama & Penyakit (OPT)',
+      category: 'Proteksi Tanaman',
+      description: 'Pemeriksaan fisik daun, batang, dan malai terhadap bercak blast, wereng, atau ulat.',
+      icon: 'fa-bug',
+      isRequired: false,
+      isActive: true,
+    },
+    {
+      code: 'CHK-DRAINASE',
+      name: 'Normalisasi Tata Air & Saluran Gambut',
+      category: 'Irigasi & Air',
+      description: 'Pengecekan pintu air sekat kanal (canal blocking) untuk menjaga tinggi muka air tanah.',
+      icon: 'fa-water',
+      isRequired: false,
+      isActive: true,
+    },
+  ];
+
+  for (const item of checklistItems) {
+    await prisma.fieldChecklistItem.upsert({
+      where: { code: item.code },
+      update: item,
+      create: item,
+    });
+  }
+  console.log('✅ 6 Master Checklist Kunjungan Lapangan seeded.');
+
+  // ================= 7. SEED USERS =================
   const users = [
     {
       username: 'admin_dinas',
@@ -407,7 +474,7 @@ async function main() {
   }
   console.log('✅ Users seeded.');
 
-  // ================= 7. SEED MASTER DEVICE DV-001 =================
+  // ================= 8. SEED MASTER DEVICE DV-001 =================
   const feProgram = await prisma.strategicProgram.findUnique({ where: { code: 'PRG-2026-FE' } });
   const padiCom = await prisma.commodity.findUnique({ where: { code: 'PADI-INPARI' } });
   const dadahupDist = await prisma.district.findFirst({ where: { name: 'Dadahup' } });
