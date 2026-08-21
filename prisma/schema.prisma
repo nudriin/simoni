@@ -159,7 +159,19 @@ model FieldChecklistItem {
   @@map("field_checklist_items")
 }
 
-// ================= 8. MASTER PERANGKAT IOT =================
+// ================= 8. PENGATURAN SISTEM & MQTT =================
+model SystemSetting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique @db.VarChar(100)
+  value     String   @db.Text
+  group     String   @default("general") @db.VarChar(50) // "mqtt", "server", "alert", "general"
+  label     String?  @db.VarChar(150)
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+
+// ================= 9. MASTER PERANGKAT IOT =================
 enum DeviceStatus {
   normal
   warning
@@ -210,7 +222,7 @@ model Device {
   @@map("devices")
 }
 
-// ================= 9. TIME-SERIES TELEMETRI SENSOR =================
+// ================= 10. TIME-SERIES TELEMETRI SENSOR =================
 model TelemetryLog {
   id             BigInt   @id @default(autoincrement())
   deviceId       Int      @map("device_id")
@@ -234,7 +246,7 @@ model TelemetryLog {
   @@map("telemetry_logs")
 }
 
-// ================= 10. PUSAT PERINGATAN & INSIDEN =================
+// ================= 11. PUSAT PERINGATAN & INSIDEN =================
 enum AlertSeverity {
   critical
   warning
@@ -274,7 +286,7 @@ model AlertIncident {
   @@map("alert_incidents")
 }
 
-// ================= 11. LAPORAN TINDAK LANJUT PPL =================
+// ================= 12. LAPORAN TINDAK LANJUT PPL =================
 model FieldActionReport {
   id           Int            @id @default(autoincrement())
   alertId      Int?           @map("alert_id")
@@ -300,7 +312,7 @@ model FieldActionReport {
   @@map("field_action_reports")
 }
 
-// ================= 12. REPOSITORI FIRMWARE OTA =================
+// ================= 13. REPOSITORI FIRMWARE OTA =================
 model FirmwarePackage {
   id           Int      @id @default(autoincrement())
   filename     String   @unique @db.VarChar(255)
@@ -317,7 +329,7 @@ model FirmwarePackage {
   @@map("firmware_packages")
 }
 
-// ================= 13. LOG DEPLOYMENT OTA =================
+// ================= 14. LOG DEPLOYMENT OTA =================
 enum OtaExecutionStatus {
   COMMAND_SENT
   DOWNLOADING

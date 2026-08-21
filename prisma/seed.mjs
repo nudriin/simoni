@@ -444,7 +444,34 @@ async function main() {
   }
   console.log('✅ 6 Master Checklist Kunjungan Lapangan seeded.');
 
-  // ================= 7. SEED USERS =================
+  // ================= 7. SEED PENGATURAN SISTEM & MQTT =================
+  const defaultSettings = [
+    { key: 'mqtt_broker_url', value: 'mqtt://broker.emqx.io:1883', group: 'mqtt', label: 'MQTT Broker URL' },
+    { key: 'mqtt_host', value: 'broker.emqx.io', group: 'mqtt', label: 'MQTT Broker Host' },
+    { key: 'mqtt_port', value: '1883', group: 'mqtt', label: 'MQTT Port' },
+    { key: 'mqtt_protocol', value: 'mqtt', group: 'mqtt', label: 'MQTT Protocol' },
+    { key: 'mqtt_client_prefix', value: 'simoni_server_', group: 'mqtt', label: 'Client ID Prefix' },
+    { key: 'mqtt_root_topic', value: 'simoni/', group: 'mqtt', label: 'Root Topic Prefix' },
+    { key: 'mqtt_username', value: '', group: 'mqtt', label: 'Username MQTT (Opsional)' },
+    { key: 'mqtt_password', value: '', group: 'mqtt', label: 'Password MQTT (Opsional)' },
+    { key: 'server_lan_ip', value: '192.168.1.20', group: 'server', label: 'Server IP Gateway OTA' },
+    { key: 'server_port', value: '3000', group: 'server', label: 'HTTP Server Port' },
+    { key: 'offline_timeout_minutes', value: '15', group: 'alert', label: 'Batas Waktu Status Offline (Menit)' },
+    { key: 'critical_battery_threshold', value: '20', group: 'alert', label: 'Ambang Baterai Kritis (%)' },
+    { key: 'whatsapp_gateway_url', value: 'https://api.wazap.id/v1/send', group: 'notification', label: 'WhatsApp API Gateway URL' },
+    { key: 'whatsapp_api_key', value: '', group: 'notification', label: 'WhatsApp API Token/Key' },
+  ];
+
+  for (const s of defaultSettings) {
+    await prisma.systemSetting.upsert({
+      where: { key: s.key },
+      update: s,
+      create: s,
+    });
+  }
+  console.log('✅ System & MQTT Settings seeded.');
+
+  // ================= 8. SEED USERS =================
   const users = [
     {
       username: 'admin_dinas',
@@ -474,7 +501,7 @@ async function main() {
   }
   console.log('✅ Users seeded.');
 
-  // ================= 8. SEED MASTER DEVICE DV-001 =================
+  // ================= 9. SEED MASTER DEVICE DV-001 =================
   const feProgram = await prisma.strategicProgram.findUnique({ where: { code: 'PRG-2026-FE' } });
   const padiCom = await prisma.commodity.findUnique({ where: { code: 'PADI-INPARI' } });
   const dadahupDist = await prisma.district.findFirst({ where: { name: 'Dadahup' } });

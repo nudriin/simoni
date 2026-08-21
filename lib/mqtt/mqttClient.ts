@@ -1,4 +1,4 @@
-import mqtt, { MqttClient } from 'mqtt';
+import mqtt, { MqttClient, IClientOptions } from 'mqtt';
 import { EventEmitter } from 'events';
 import {
   MQTT_BROKER_URL,
@@ -19,6 +19,8 @@ declare global {
   // eslint-disable-next-line no-var
   var __mqttConnected: boolean | undefined;
   // eslint-disable-next-line no-var
+  var __currentBrokerUrl: string | undefined;
+  // eslint-disable-next-line no-var
   var __latestDeviceReadings: Map<string, NormalizedTelemetry> | undefined;
 }
 
@@ -38,29 +40,46 @@ export function isMqttConnected(): boolean {
   return !!globalThis.__mqttConnected;
 }
 
+export function getCurrentBrokerUrl(): string {
+  return globalThis.__currentBrokerUrl || MQTT_BROKER_URL;
+}
+
 export function getLatestReadings(): NormalizedTelemetry[] {
   return Array.from(latestReadings.values());
 }
 
-export function getMqttClient(): MqttClient {
-  if (globalThis.__mqttClientInstance) {
+export function getMqttClient(customBrokerUrl?: string, customOptions?: IClientOptions): MqttClient {
+  if (globalThis.__mqttClientInstance && !customBrokerUrl) {
     return globalThis.__mqttClientInstance;
   }
 
-  const clientId = `simoni_server_${Math.random().toString(16).substring(2, 10)}`;
-  console.log(`[MQTT] Initializing Singleton Connection to ${MQTT_BROKER_URL} (ClientID: ${clientId})`);
+  // If a client already exists and we are requesting a reconnect with a new URL/options, end old client
+  if (globalThis.__mqttClientInstance && customBrokerUrl) {
+    try {
+      globalThis.__mqttClientInstance.end(true);
+    } catch (e) {
+      console.warn('[MQTT] Error closing previous connection:', e);
+    }
+  }
 
-  const client = mqtt.connect(MQTT_BROKER_URL, {
+  const targetBrokerUrl = customBrokerUrl || globalThis.__currentBrokerUrl || MQTT_BROKER_URL;
+  globalThis.__currentBrokerUrl = targetBrokerUrl;
+
+  const clientId = `simoni_server_${Math.random().toString(16).substring(2, 10)}`;
+  console.log(`[MQTT] Initializing Connection to ${targetBrokerUrl} (ClientID: ${clientId})`);
+
+  const client = mqtt.connect(targetBrokerUrl, {
     clientId,
     clean: true,
     reconnectPeriod: 3000,
     connectTimeout: 10000,
+    ...customOptions,
   });
 
   client.on('connect', () => {
     globalThis.__mqttConnected = true;
-    console.log('[MQTT] Connected successfully to EMQX Broker!');
-    mqttEmitter.emit('mqtt_status', { connected: true, broker: MQTT_BROKER_URL });
+    console.log(`[MQTT] Connected successfully to Broker: ${targetBrokerUrl}!`);
+    mqttEmitter.emit('mqtt_status', { connected: true, broker: targetBrokerUrl });
 
     const topicsToSub = [
       MQTT_TOPIC_PATTERNS.SENSOR,

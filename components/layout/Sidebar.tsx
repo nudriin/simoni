@@ -76,7 +76,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile })
     {
       category: 'Integrasi & Pengaturan',
       items: [
-        { href: '/simulator', label: 'Simulator Ingest API IoT', icon: 'fa-solid fa-terminal text-indigo-400' },
+        { href: '/settings', label: 'Pengaturan Sistem', icon: 'fa-solid fa-gears text-indigo-400' },
+        { href: '/simulator', label: 'Simulator Ingest API IoT', icon: 'fa-solid fa-terminal text-emerald-400' },
         { href: '/reports', label: 'Laporan Operasional', icon: 'fa-solid fa-file-pdf' },
         { href: '/ota', label: 'Manajemen OTA Firmware', icon: 'fa-solid fa-cloud-arrow-up text-cyan-400' },
       ],
