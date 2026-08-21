@@ -61,7 +61,7 @@ export default function MasterDataPage() {
   const [devCode, setDevCode] = useState('');
   const [devFarmName, setDevFarmName] = useState('');
   const [devOwner, setDevOwner] = useState('');
-  const [devKab, setDevKab] = useState('Kapuas');
+  const [devKab, setDevKab] = useState('Kabupaten Kapuas');
   const [devKec, setDevKec] = useState('Dadahup');
   const [devCrop, setDevCrop] = useState('Padi Inpari');
   const [devLat, setDevLat] = useState('-2.3333');
@@ -73,9 +73,22 @@ export default function MasterDataPage() {
   const [poktanName, setPoktanName] = useState('');
   const [poktanLeader, setPoktanLeader] = useState('');
   const [poktanPhone, setPoktanPhone] = useState('');
-  const [poktanKab, setPoktanKab] = useState('Kapuas');
-  const [poktanKec, setPoktanKec] = useState('');
+  const [poktanKab, setPoktanKab] = useState('Kabupaten Kapuas');
+  const [poktanKec, setPoktanKec] = useState('Dadahup');
   const [poktanMembers, setPoktanMembers] = useState('15');
+
+  // Helper function to find districts for any given kabupaten name
+  const getDistrictsForKabupaten = (kabName: string) => {
+    if (!kabName || regencies.length === 0) return [];
+    const clean = kabName.replace(/^(Kabupaten|Kota|Kab\.)\s+/i, '').trim().toLowerCase();
+    const found = regencies.find(
+      (r) =>
+        r.name.toLowerCase() === kabName.toLowerCase() ||
+        r.name.toLowerCase().includes(clean) ||
+        r.code.toLowerCase() === clean
+    );
+    return found?.districts || [];
+  };
 
   // Load all master collections
   const loadMasterData = useCallback(async () => {
@@ -524,6 +537,10 @@ export default function MasterDataPage() {
       fg.kabupaten.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  // Dynamic districts based on selected Kabupaten in form modals
+  const availablePoktanDistricts = getDistrictsForKabupaten(poktanKab);
+  const availableDevDistricts = getDistrictsForKabupaten(devKab);
+
   return (
     <div className="space-y-5">
       {/* Executive Header Banner */}
@@ -685,7 +702,8 @@ export default function MasterDataPage() {
                 setEditCommodity(null);
                 setComCode('');
                 setComName('');
-                setComCategory(commodityCategories[0]?.name || 'Tanaman Pangan');
+                const defaultCat = commodityCategories[0]?.name || 'Tanaman Pangan';
+                setComCategory(defaultCat);
                 setComCategoryId(commodityCategories[0]?.id);
                 setComMinMoist('40.0');
                 setComMaxMoist('70.0');
@@ -721,14 +739,16 @@ export default function MasterDataPage() {
           {activeTab === 'perangkat' && (
             <button
               onClick={() => {
+                const initKab = regencies[0]?.name || 'Kabupaten Kapuas';
+                const dists = getDistrictsForKabupaten(initKab);
                 setDevCode(`DV-${String(devices.length + 1).padStart(3, '0')}`);
                 setDevFarmName('');
                 setDevOwner('Kelompok Tani Binaan');
-                setDevKab('Kapuas');
-                setDevKec('Dadahup');
+                setDevKab(initKab);
+                setDevKec(dists[0]?.name || 'Dadahup');
                 setDevCrop('Padi Inpari');
-                setDevLat('-2.3333');
-                setDevLng('114.6167');
+                setDevLat(String(regencies[0]?.lat ?? -2.3333));
+                setDevLng(String(regencies[0]?.lng ?? 114.6167));
                 setShowDeviceModal(true);
               }}
               className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-sm transition flex items-center gap-1.5"
@@ -741,12 +761,14 @@ export default function MasterDataPage() {
           {activeTab === 'poktan' && (
             <button
               onClick={() => {
+                const initKab = regencies[0]?.name || 'Kabupaten Kapuas';
+                const dists = getDistrictsForKabupaten(initKab);
                 setEditPoktan(null);
                 setPoktanName('');
                 setPoktanLeader('');
                 setPoktanPhone('');
-                setPoktanKab('Kapuas');
-                setPoktanKec('');
+                setPoktanKab(initKab);
+                setPoktanKec(dists[0]?.name || 'Dadahup');
                 setPoktanMembers('15');
                 setShowPoktanModal(true);
               }}
@@ -958,7 +980,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= TAB 3: KATEGORI KOMODITAS (BARU!) ================= */}
+      {/* ================= TAB 3: KATEGORI KOMODITAS ================= */}
       {activeTab === 'kategori' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -1175,12 +1197,14 @@ export default function MasterDataPage() {
                         <div className="flex items-center justify-end space-x-1.5">
                           <button
                             onClick={() => {
+                              const targetKab = fg.kabupaten || regencies[0]?.name || 'Kabupaten Kapuas';
+                              const dists = getDistrictsForKabupaten(targetKab);
                               setEditPoktan(fg);
                               setPoktanName(fg.name);
                               setPoktanLeader(fg.leader_name);
                               setPoktanPhone(fg.phone || '');
-                              setPoktanKab(fg.kabupaten);
-                              setPoktanKec(fg.kecamatan || '');
+                              setPoktanKab(targetKab);
+                              setPoktanKec(fg.kecamatan || dists[0]?.name || '');
                               setPoktanMembers(String(fg.total_members));
                               setShowPoktanModal(true);
                             }}
@@ -1574,7 +1598,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= MODAL FORM KOMODITAS (DENGAN PILIHAN KATEGORI DINAMIS) ================= */}
+      {/* ================= MODAL FORM KOMODITAS ================= */}
       {showCommodityModal && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
@@ -1749,7 +1773,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= MODAL FORM DAFTAR PERANGKAT ================= */}
+      {/* ================= MODAL FORM DAFTAR PERANGKAT (DENGAN KECAMATAN DINAMIS SESUAI KABUPATEN) ================= */}
       {showDeviceModal && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
@@ -1808,8 +1832,18 @@ export default function MasterDataPage() {
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Kabupaten:</label>
                   <select
                     value={devKab}
-                    onChange={(e) => setDevKab(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2"
+                    onChange={(e) => {
+                      const newKab = e.target.value;
+                      setDevKab(newKab);
+                      const dists = getDistrictsForKabupaten(newKab);
+                      setDevKec(dists[0]?.name || '');
+                      const matchedReg = regencies.find((r) => r.name === newKab);
+                      if (matchedReg) {
+                        setDevLat(String(matchedReg.lat));
+                        setDevLng(String(matchedReg.lng));
+                      }
+                    }}
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium cursor-pointer"
                   >
                     {regencies.map((r) => (
                       <option key={r.id} value={r.name}>
@@ -1820,14 +1854,22 @@ export default function MasterDataPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Kecamatan:</label>
-                  <input
-                    type="text"
+                  <select
                     value={devKec}
                     onChange={(e) => setDevKec(e.target.value)}
-                    placeholder="Dadahup"
-                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium cursor-pointer"
                     required
-                  />
+                  >
+                    {availableDevDistricts.length > 0 ? (
+                      availableDevDistricts.map((d) => (
+                        <option key={d.id} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="">(Belum ada kecamatan)</option>
+                    )}
+                  </select>
                 </div>
               </div>
 
@@ -1889,7 +1931,7 @@ export default function MasterDataPage() {
         </div>
       )}
 
-      {/* ================= MODAL FORM POKTAN ================= */}
+      {/* ================= MODAL FORM POKTAN (DENGAN KECAMATAN DINAMIS SESUAI KABUPATEN) ================= */}
       {showPoktanModal && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
@@ -1947,8 +1989,13 @@ export default function MasterDataPage() {
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Kabupaten:</label>
                   <select
                     value={poktanKab}
-                    onChange={(e) => setPoktanKab(e.target.value)}
-                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2"
+                    onChange={(e) => {
+                      const newKab = e.target.value;
+                      setPoktanKab(newKab);
+                      const dists = getDistrictsForKabupaten(newKab);
+                      setPoktanKec(dists[0]?.name || '');
+                    }}
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium cursor-pointer"
                   >
                     {regencies.map((r) => (
                       <option key={r.id} value={r.name}>
@@ -1959,13 +2006,22 @@ export default function MasterDataPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">Kecamatan:</label>
-                  <input
-                    type="text"
+                  <select
                     value={poktanKec}
                     onChange={(e) => setPoktanKec(e.target.value)}
-                    placeholder="Dadahup"
-                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2"
-                  />
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg p-2 font-medium cursor-pointer"
+                    required
+                  >
+                    {availablePoktanDistricts.length > 0 ? (
+                      availablePoktanDistricts.map((d) => (
+                        <option key={d.id} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="">(Belum ada kecamatan)</option>
+                    )}
+                  </select>
                 </div>
               </div>
 

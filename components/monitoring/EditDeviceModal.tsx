@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { useFarmStore } from '@/lib/store/useFarmStore';
-import { Device } from '@/types';
+import { Regency, Commodity, ProgramKalteng } from '@/types';
 
 export const EditDeviceModal: React.FC = () => {
-  const { selectedDeviceForEdit, setSelectedDeviceForEdit, updateDeviceMetadata } = useFarmStore();
+  const { selectedDeviceForEdit, setSelectedDeviceForEdit, updateDeviceMetadata, showToast } = useFarmStore();
 
   const [farmName, setFarmName] = useState('');
   const [owner, setOwner] = useState('');
@@ -14,18 +14,76 @@ export const EditDeviceModal: React.FC = () => {
   const [crop, setCrop] = useState('');
   const [program, setProgram] = useState('');
 
+  // Dynamic Master Collections
+  const [regencies, setRegencies] = useState<Regency[]>([]);
+  const [commodities, setCommodities] = useState<Commodity[]>([]);
+  const [programs, setPrograms] = useState<ProgramKalteng[]>([]);
+
+  // Fetch Master Data on mount
+  useEffect(() => {
+    const fetchMasterData = async () => {
+      try {
+        const [regRes, comRes, progRes] = await Promise.all([
+          fetch('/api/master/regencies'),
+          fetch('/api/master/commodities'),
+          fetch('/api/programs'),
+        ]);
+
+        const [regData, comData, progData] = await Promise.all([
+          regRes.json(),
+          comRes.json(),
+          progRes.json(),
+        ]);
+
+        if (regData.success && regData.regencies) setRegencies(regData.regencies);
+        if (comData.success && comData.commodities) setCommodities(comData.commodities);
+        if (progData.success && progData.programs) setPrograms(progData.programs);
+      } catch (err) {
+        console.warn('Gagal memuat referensi wilayah di EditDeviceModal:', err);
+      }
+    };
+
+    fetchMasterData();
+  }, []);
+
+  // Helper to extract districts for selected Kabupaten
+  const getDistrictsForKabupaten = (kabName: string) => {
+    if (!kabName || regencies.length === 0) return [];
+    const clean = kabName.replace(/^(Kabupaten|Kota|Kab\.)\s+/i, '').trim().toLowerCase();
+    const found = regencies.find(
+      (r) =>
+        r.name.toLowerCase() === kabName.toLowerCase() ||
+        r.name.toLowerCase().includes(clean) ||
+        r.code.toLowerCase() === clean
+    );
+    return found?.districts || [];
+  };
+
+  const currentDistricts = getDistrictsForKabupaten(kabupaten);
+
   useEffect(() => {
     if (selectedDeviceForEdit) {
       setFarmName(selectedDeviceForEdit.farm_name || '');
       setOwner(selectedDeviceForEdit.owner || '');
-      setKabupaten(selectedDeviceForEdit.kabupaten || 'Kapuas');
+      const initKab = selectedDeviceForEdit.kabupaten || 'Kabupaten Kapuas';
+      setKabupaten(initKab);
       setKecamatan(selectedDeviceForEdit.kecamatan || '');
       setCrop(selectedDeviceForEdit.crop || 'Padi Inpari');
-      setProgram(selectedDeviceForEdit.program || 'Food Estate Kapuas 2026');
+      setProgram(selectedDeviceForEdit.program || 'Program Food Estate Kapuas & Pulang Pisau 2026');
     }
   }, [selectedDeviceForEdit]);
 
   if (!selectedDeviceForEdit) return null;
+
+  const handleKabupatenChange = (newKab: string) => {
+    setKabupaten(newKab);
+    const dists = getDistrictsForKabupaten(newKab);
+    if (dists.length > 0) {
+      setKecamatan(dists[0].name);
+    } else {
+      setKecamatan('');
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,11 +92,12 @@ export const EditDeviceModal: React.FC = () => {
       farm_name: farmName,
       owner,
       kabupaten,
-      kecamatan,
+      kecamatan: kecamatan || 'Dadahup',
       crop,
       program,
     });
 
+    showToast('Perangkat Diperbarui', `Data ${selectedDeviceForEdit.device_code} berhasil disimpan`, 'success');
     setSelectedDeviceForEdit(null);
   };
 
@@ -106,39 +165,49 @@ export const EditDeviceModal: React.FC = () => {
               </label>
               <select
                 value={kabupaten}
-                onChange={(e) => setKabupaten(e.target.value)}
-                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                onChange={(e) => handleKabupatenChange(e.target.value)}
+                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-emerald-500 cursor-pointer font-medium"
                 required
               >
-                <option value="Kapuas">Kab. Kapuas</option>
-                <option value="Pulang Pisau">Kab. Pulang Pisau</option>
-                <option value="Palangka Raya">Kota Palangka Raya</option>
-                <option value="Kotawaringin Timur">Kab. Kotawaringin Timur</option>
-                <option value="Kotawaringin Barat">Kab. Kotawaringin Barat</option>
-                <option value="Barito Utara">Kab. Barito Utara</option>
-                <option value="Barito Selatan">Kab. Barito Selatan</option>
-                <option value="Barito Timur">Kab. Barito Timur</option>
-                <option value="Murung Raya">Kab. Murung Raya</option>
-                <option value="Katingan">Kab. Katingan</option>
-                <option value="Seruyan">Kab. Seruyan</option>
-                <option value="Sukamara">Kab. Sukamara</option>
-                <option value="Lamandau">Kab. Lamandau</option>
-                <option value="Gunung Mas">Kab. Gunung Mas</option>
+                {regencies.length > 0 ? (
+                  regencies.map((r) => (
+                    <option key={r.id} value={r.name}>
+                      {r.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="Kabupaten Kapuas">Kabupaten Kapuas</option>
+                    <option value="Kabupaten Pulang Pisau">Kabupaten Pulang Pisau</option>
+                    <option value="Kota Palangka Raya">Kota Palangka Raya</option>
+                    <option value="Kabupaten Kotawaringin Timur">Kabupaten Kotawaringin Timur</option>
+                    <option value="Kabupaten Kotawaringin Barat">Kabupaten Kotawaringin Barat</option>
+                    <option value="Kabupaten Sukamara">Kabupaten Sukamara</option>
+                  </>
+                )}
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Kecamatan / Desa:
+                Kecamatan:
               </label>
-              <input
-                type="text"
+              <select
                 value={kecamatan}
                 onChange={(e) => setKecamatan(e.target.value)}
-                placeholder="Contoh: Dadahup / Belanti Siam"
-                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-emerald-500 focus:bg-white"
+                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-emerald-500 cursor-pointer font-medium"
                 required
-              />
+              >
+                {currentDistricts.length > 0 ? (
+                  currentDistricts.map((d) => (
+                    <option key={d.id} value={d.name}>
+                      {d.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value={kecamatan || ''}>{kecamatan || '(Belum ada kecamatan)'}</option>
+                )}
+              </select>
             </div>
           </div>
 
@@ -147,14 +216,28 @@ export const EditDeviceModal: React.FC = () => {
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Komoditas Tanaman:
               </label>
-              <input
-                type="text"
+              <select
                 value={crop}
                 onChange={(e) => setCrop(e.target.value)}
-                placeholder="Contoh: Padi Inpari / Cabai Rawit"
-                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-emerald-500 focus:bg-white"
+                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-emerald-500 cursor-pointer font-medium"
                 required
-              />
+              >
+                {commodities.length > 0 ? (
+                  commodities.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name} ({c.category})
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="Padi Inpari">Padi Inpari</option>
+                    <option value="Cabai Rawit Merah">Cabai Rawit Merah</option>
+                    <option value="Bawang Merah Kalteng">Bawang Merah Kalteng</option>
+                    <option value="Kelapa Sawit Rakyat">Kelapa Sawit Rakyat</option>
+                    <option value="Jagung Hibrida Bisi">Jagung Hibrida Bisi</option>
+                  </>
+                )}
+              </select>
             </div>
 
             <div>
@@ -164,13 +247,27 @@ export const EditDeviceModal: React.FC = () => {
               <select
                 value={program}
                 onChange={(e) => setProgram(e.target.value)}
-                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl p-2.5 focus:outline-none focus:border-emerald-500 cursor-pointer font-medium"
               >
-                <option value="Food Estate Kapuas 2026">Food Estate Kapuas 2026</option>
-                <option value="Modernisasi Hortikultura Kalteng">Modernisasi Hortikultura</option>
-                <option value="IoT Perkebunan Rakyat Kotim">Sawit & Perkebunan Rakyat</option>
-                <option value="Mandiri Benih & Pangan">Mandiri Benih & Pangan</option>
-                <option value="Riset Pertanian Lahan Gambut">Riset Lahan Gambut</option>
+                {programs.length > 0 ? (
+                  programs.map((p) => (
+                    <option key={p.id} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="Program Food Estate Kapuas & Pulang Pisau 2026">
+                      Food Estate Kapuas & Pulang Pisau
+                    </option>
+                    <option value="Bantuan Modernisasi Hortikultura Kalteng">
+                      Modernisasi Hortikultura
+                    </option>
+                    <option value="IoT Perkebunan Rakyat Kotim & Kobar">
+                      Perkebunan Rakyat Kotim & Kobar
+                    </option>
+                  </>
+                )}
               </select>
             </div>
           </div>
